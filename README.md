@@ -1,81 +1,35 @@
 # x-nitter
 
-A personal fork of [Nitter](https://github.com/zedeus/nitter). Plain Nitter is
-a lightweight, read-only front-end for X (Twitter). This fork adds a personal,
-logged-in feed dashboard on top: it fetches your **For You** timeline using
-your own X account, keeps every tweet in a local database, and uses an LLM to
-sort the feed into topics you define — so you can browse, search and like your
-timeline without ads, algorithm noise or the official app. Nitter's front-end
-(public profiles, tweet pages, RSS) still works exactly as before.
+The best way to keep up with your feed is as a list of topics. It saves you from excessive context switching and keeps doomscrolling from taking over. It's about taking in information with a level head, and taking back your time without the fear of missing out.
+
+One scrape. One list. And you've caught up.
 
 <p align="center">
   <img src="screenshots/1.png" alt="Screenshot 1" width="49%">
   <img src="screenshots/2.png" alt="Screenshot 2" width="49%">
 </p>
 
-## Why?
+## What can I not do?
 
-This replaces the X timeline with a click-and-fetch timeline. It de-slopifys
-your feed and sorts it by topics. If you want to fetch the timeline again, you
-gotta burn tokens again — though it's not that expensive.
-It supports Like/Follow to nudge the timeline in the right direction.
-There's no ability to reply or post, though — that's to keep the experience
-non-addictive, without endless scrolling.
+You can not post, reply, or scroll a regular chronological home timeline. If that sounds hard. It is. But it has several benefits. 
 
-## How it works
+## What else can I do?
 
-- **Feed dashboard** — a web UI served at `http://localhost:8080/xtime/` from
-  the same server as Nitter. It shows your scraped For You feed grouped by
-  topic, with a search/filter view.
-- **People search** — the search box in the dashboard's top bar looks people
-  up through X's People search and opens their profile here. People you open
-  are remembered in the local database (`/api/people/recent`) and listed when
-  the box is empty (× forgets one).
-- **Logged-in timeline scraping** — the feed is fetched in batches with your
-  own X session through a small Python helper bundled with the project, which
-  uses a browser-impersonating client so X treats it like a normal browser.
-  Scrapes can be triggered from the dashboard UI or the API.
-- **Local tweet store** — every batch is persisted to a local SQLite database,
-  so browsing is instant and works offline.
-- **LLM classification & translation** — tweets are classified into your
-  configured topics and optionally translated, via any OpenAI-compatible API.
-- **Interactions** — like/unlike tweets and follow/unfollow accounts directly
-  from the dashboard.
-- **Tweet recommendations (experimental, off by default)** — switch it on
-  from the dashboard's **Labs** menu; the setting is saved in the local
-  database. While it is on, every tweet page gets a **Recommended** button
+- **Tweet recommendations** — switch it on
+  from the dashboard's **Labs** menu; While it is on, every tweet page gets a **Recommended** button
   in the sidebar; clicking it finds 4-5 tweets worth reading next (nothing
   runs until you click). The LLM reads the tweet and a sample of its replies,
   writes three X searches (the core topic, an angle the replies raise, and
   fresh takes), then picks the best results with a one-line reason each.
-  The tweet's replies fold under a **Show replies** toggle.
-  Results are kept in memory per tweet until the server restarts and show
-  without a click when you reopen the tweet; the sidebar's Refresh button
-  runs it again. How many replies it reads, how many tweets it suggests and
-  how far back the searches look are set under `recommend` in
-  `xtime.config.jsonc`.
 - **Profile summaries**: the ✦ button next to a profile's follow button
   toggles a section above the bio summarizing the user's posts, quotes and
   replies from the last two weeks (up to 100, no plain retweets): a
   one-line overview, then one line per topic they post about with their
-  stance on it. Summaries are saved in the `user_summaries` table of
-  `feed.db` until the section's Refresh link writes a new one. The window
-  and limits are set under `summary` in `xtime.config.jsonc`.
+  stance on it. 
 - **Live translation**: on profiles, tweet pages and search, non-English
   tweets, quoted tweets and the bio are translated to English in place, with
-  a "Translated from Japanese · Show original" toggle under each. X's own
-  language code on every tweet decides what is sent (bios have none, so a bio
-  is sent when it is in a non-Latin script or most of the page's tweets are
-  non-English); English and Hindi written in Latin letters are left as they
-  are. A small box in the top-right corner shows progress and offers Retry if
-  a request fails. Links, @mentions and #hashtags stay clickable. Results are
-  saved in the `translations` table of `feed.db`, so a page seen before
-  translates instantly. Turning **Translate non-English tweets
-  automatically** off in Preferences puts a Translate link under each one
-  instead.
-- **Scrape API** — trigger scrapes and reclassification from the UI or curl.
-- All upstream Nitter features remain: no-JS front-end, RSS, themes,
-  lightweight pages.
+  a "Translated from Japanese · Show original" toggle under each.
+
 
 ## Setup
 
