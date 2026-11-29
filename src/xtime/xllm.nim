@@ -1,6 +1,7 @@
 # x-time LLM calls: OpenAI-compatible chat/completions over HTTPS
-# Classification (optionally chunked) + single-pass translation, no fallbacks
+# Classification (chunked) + batched translation that tries the fallbacks
 import std/[json, asyncfutures, asyncdispatch, httpclient, strutils, os, options, tables]
+from std/unicode import runeLen
 import zippy
 import ./xstore
 import ./xconfig
@@ -302,18 +303,33 @@ proc buildTranslateUserContent*(tweets: seq[Tweet]): string =
     items.add %*{"id": tw.id, "text": tw.text.strip()}
   $(%*{"tweets": items})
 
-proc translateTweets*(tweets: seq[Tweet], opts: TranslateOpts): Future[seq[(string, string)]] {.async.} =
-  ## One LLM call translating all given tweets to English.
-  if tweets.len == 0: return @[]
-  setClassifyPhase("translating", tweets.len,
-    "translating " & $tweets.len & " non-English tweets")
-  setClassifyAttempt(CurrentAttempt(
-    label: "primary", model: opts.model, baseUrl: opts.baseUrl,
-    timeoutMs: opts.timeoutMs, chunk: 0, chunks: 1))
-  let parsed = await callLlmChat(
-    opts.model, opts.baseUrl, opts.apiKeyEnv,
-    buildTranslateSystemPrompt(), buildTranslateUserContent(tweets), opts.timeoutMs,
-    opts.reasoningEffort)
+const
+  # as in /js/translate.js: astorias answers 5 posts in ~6s but 20 in ~22s,
+  # and 11 long Chinese posts in one call ran past its 60s timeout
+  translateBatch = 5
+  translateBatchChars = 2000
+  translateConcurrency = 5
+
+proc translateChat(userContent: string, opts: TranslateOpts,
+    chunk, chunks: int): Future[JsonNode] {.async.} =
+  ## callLlmChat against each configured provider in order until one answers.
+  var failures: seq[string]
+  for i, p in opts.providers:
+    setClassifyAttempt(CurrentAttempt(
+      label: (if i == 0: "primary" else: "fallback"), model: p.model, baseUrl: p.baseUrl,
+      timeoutMs: p.timeoutMs, chunk: chunk, chunks: chunks))
+    try:
+      return await callLlmChat(p.model, p.baseUrl, p.apiKeyEnv,
+        buildTranslateSystemPrompt(), userContent, p.timeoutMs, p.reasoningEffort)
+    except CatchableError as e:
+      let msg = cleanErrMsg(e.msg)
+      echo "[xtime] translate ", chunk, "/", chunks, ": ", p.name, " (", p.model, ") failed: ", msg
+      failures.add p.name & ": " & msg
+  raise newException(ValueError, "All LLM providers failed — " & failures.join(" | "))
+
+proc translateChunk(tweets: seq[Tweet], opts: TranslateOpts,
+    chunk, chunks: int): Future[seq[(string, string)]] {.async.} =
+  let parsed = await translateChat(buildTranslateUserContent(tweets), opts, chunk, chunks)
   var byId: Table[string, bool]
   for tw in tweets: byId[tw.id] = true
   var count = 0
@@ -325,3 +341,33 @@ proc translateTweets*(tweets: seq[Tweet], opts: TranslateOpts): Future[seq[(stri
       result.add (id, tr)
       count.inc
   addClassifyProgress(count)
+
+proc translateTweets*(tweets: seq[Tweet], opts: TranslateOpts): Future[seq[(string, string)]] {.async.} =
+  ## Translates the tweets to English in small batches, a few at a time; a
+  ## failed batch is left for the next scrape or reclassify, and this raises
+  ## only when every batch failed.
+  if tweets.len == 0: return @[]
+  setClassifyPhase("translating", tweets.len,
+    "translating " & $tweets.len & " non-English tweets")
+  var chunks: seq[seq[Tweet]] = @[]
+  var chars = 0
+  for tw in tweets:
+    let n = tw.text.runeLen
+    if chunks.len == 0 or chunks[^1].len >= translateBatch or chars + n > translateBatchChars:
+      chunks.add @[]
+      chars = 0
+    chunks[^1].add tw
+    chars += n
+  var firstError: ref Exception
+  for start in countup(0, chunks.high, translateConcurrency):
+    var running: seq[Future[seq[(string, string)]]] = @[]
+    for i in start ..< min(start + translateConcurrency, chunks.len):
+      running.add translateChunk(chunks[i], opts, i + 1, chunks.len)
+    for f in running:
+      yield f
+      if f.failed:
+        if firstError.isNil: firstError = f.error
+      else:
+        result.add f.read()
+  if result.len == 0 and not firstError.isNil:
+    raise firstError
