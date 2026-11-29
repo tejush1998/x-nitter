@@ -1,0 +1,33 @@
+/* Nitter themes on the For You page. With body.nt, Nitter's default colours are set here
+   and the chosen /css/themes/*.css (loaded after this file, same specificity) overrides
+   them; then this page's own colour names are pointed at Nitter's. */
+body:where(.nt) {
+  --bg_color: #0f0f0f;
+  --fg_color: #f8f8f2;
+  --fg_faded: #f8f8f2cf;
+  --bg_panel: #161616;
+  --bg_elements: #121212;
+  --bg_overlays: #1f1f1f;
+  --bg_hover: #1a1a1a;
+  --grey: #888889;
+  --border_grey: #3e3e35;
+  --accent: #ff6c60;
+  --accent_light: #ffaca0;
+  --accent_border: #ff6c6091;
+
+  --bg: var(--bg_color);
+  --panel: var(--bg_panel);
+  --panel-2: var(--bg_elements);
+  --border: var(--border_grey);
+  --text: var(--fg_color);
+  --muted: var(--grey);
+}
+
+/* spots in style.css that use fixed colours instead of the variables */
+.nt .topbar { background: var(--bg_overlays); }
+.nt .btn-primary { color: var(--bg_color); }
+.nt .tweet + .tweet { border-top-color: var(--border); }
+.nt .like-btn.liked,
+.nt .badge.lang { background: transparent; }
+.nt .person:hover, .nt .person.active,
+.nt .topic-head:hover { background: var(--bg_hover); }

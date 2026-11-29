@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Feed Topics</title>
   <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="themes.css?v=1" />
 </head>
 <body>
   <header class="topbar">
@@ -18,8 +19,10 @@
       <select id="batch" title="Scrape batch" aria-label="Scrape batch"></select>
       <button id="scrape" class="btn btn-primary">Scrape</button>
       <details class="labs" id="labs">
-        <summary class="btn" title="AI features">Settings</summary>
+        <summary class="btn" title="Theme and AI features">Settings</summary>
         <div class="labs-menu">
+          <div class="labs-title">Theme</div>
+          <select id="theme" title="Theme" aria-label="Theme"></select>
           <div class="labs-title">Classification</div>
           <div id="labsClassify"></div>
           <button type="button" id="reclassify" class="labs-action">
@@ -55,6 +58,6 @@
       </div>
     </form>
   </dialog>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

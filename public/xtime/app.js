@@ -777,3 +777,98 @@ maybePromptScrape();
 
 refreshStatus().catch(() => {});
 setInterval(refreshStatus, 2000);
+
+// Theme picker (Settings menu). It shares Nitter's theme preference through
+// /api/theme, so picking one here also changes profiles and tweet pages, and a
+// theme picked in Nitter's Preferences shows up here. "Original" is this page's
+// own look; Nitter has a matching css/themes/original.css, so it is shared too.
+// The last theme is cached locally so the page paints in it before the server
+// answers.
+const THEME_KEY = "xtime:theme";
+const SHARED_KEY = "xtime:themeShared"; // set once Original became a shared theme
+const ORIGINAL = "Original";
+
+function applyTheme(name) {
+  let link = document.getElementById("xtTheme");
+  const original = name === ORIGINAL;
+  document.body.classList.toggle("nt", !original);
+  if (original) {
+    link?.remove(); // style.css already is this look
+    return;
+  }
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.id = "xtTheme";
+    document.head.appendChild(link); // after themes.css, so the theme's colours win
+  }
+  link.href = `/css/themes/${name.toLowerCase().replace(/ /g, "_")}.css`;
+}
+
+function storageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+function fillThemes(themes, current) {
+  const sel = $("#theme");
+  sel.innerHTML = "";
+  const list = themes.includes(ORIGINAL) ? themes : [ORIGINAL, ...themes];
+  for (const t of list) {
+    const o = document.createElement("option");
+    o.value = t;
+    o.textContent = t;
+    o.selected = t === current;
+    sel.appendChild(o);
+  }
+}
+
+async function saveTheme(name) {
+  await api("/api/theme", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ theme: name }),
+  });
+}
+
+(async function initTheme() {
+  const cached = storageGet(THEME_KEY) || ORIGINAL;
+  applyTheme(cached);
+  fillThemes([cached], cached);
+  try {
+    let { theme, themes } = await api("/api/theme");
+    // Before Original was shared, picking it here left Nitter's theme alone.
+    // Carry that choice over to Nitter once instead of dropping it.
+    if (!storageGet(SHARED_KEY) && cached === ORIGINAL && theme !== ORIGINAL) {
+      await saveTheme(ORIGINAL);
+      theme = ORIGINAL;
+    }
+    storageSet(SHARED_KEY, "1");
+    const current = themes.includes(theme) ? theme : cached;
+    fillThemes(themes, current);
+    applyTheme(current);
+    storageSet(THEME_KEY, current);
+  } catch (err) {
+    console.warn("[app:theme] load failed:", err.message);
+  }
+})();
+
+$("#theme").addEventListener("change", async (e) => {
+  const name = e.target.value;
+  applyTheme(name);
+  storageSet(THEME_KEY, name);
+  try {
+    await saveTheme(name);
+  } catch (err) {
+    toast(`Couldn't save the theme for Nitter pages: ${err.message}`, "error", 5000);
+  }
+});

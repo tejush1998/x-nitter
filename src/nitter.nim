@@ -73,7 +73,7 @@ createBroadcastRouter(cfg)
 createSpaceRouter(cfg)
 createDebugRouter(cfg)
 
-createXTimeRouter(xtStore, xconf)
+createXTimeRouter(xtStore, xconf, cfg)
 
 settings:
   port = Port(cfg.port)

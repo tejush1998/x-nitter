@@ -1,5 +1,5 @@
 # x-time jester router: UI + API (replaces server.js; CORS hack removed)
-import std/[json, strutils, asyncdispatch, options, os]
+import std/[json, strutils, asyncdispatch, options, os, algorithm]
 import jester
 import xconfig, xstore, xscraper, xstatus, xengine, xjobs, xrecommend, xpeople, xsummary, xtranslate, xlabs
 import ../routes/router_utils
@@ -31,13 +31,23 @@ proc loadLabs(store: XStore) =
     let v = store.getMeta("experiment." & name)
     if v.len > 0: labsFlag(name)[] = v == "1"
 
+proc xThemes*(staticDir: string): seq[string] =
+  ## Nitter's theme names (css/themes/*.css), as its Preferences page lists them
+  for kind, path in walkDir(staticDir / "css" / "themes"):
+    var words = path.splitFile.name.split('_')
+    for w in words.mitems:
+      if w.len > 0: w[0] = w[0].toUpperAscii
+      if w.len > 1 and w[0] == '(': w[1] = w[1].toUpperAscii
+    result.add words.join(" ")
+  result.sort()
+
 proc experimentsJson*(): JsonNode =
   result = %*{"recommend": recommendEnabled(),
               "translateConfigured": translateEnabled()}
   for name in labsSwitches:
     result[name] = %labsFlag(name)[]
 
-proc createXTimeRouter*(store: XStore, conf: XTimeConf) =
+proc createXTimeRouter*(store: XStore, conf: XTimeConf, cfg: Config) =
   xtimeStore = store
   xtimeConf = conf
   initRecommend(conf.recommend, store.getMeta(recommendMetaKey) == "1")
@@ -266,6 +276,23 @@ proc createXTimeRouter*(store: XStore, conf: XTimeConf) =
           respJson %*{"results": await translateItems(items)}
         except CatchableError as e:
           resp Http502, @[("Content-Type", "application/json")], $ %*{"error": cleanError(e.msg)}
+
+    get "/api/theme":
+      # The timeline's theme picker shares Nitter's theme preference (an
+      # httpOnly cookie), so it reads and writes it through here.
+      respJson %*{"theme": requestPrefs().theme, "themes": xThemes(cfg.staticDir)}
+
+    post "/api/theme":
+      var theme = ""
+      try:
+        theme = parseJson(request.body){"theme"}.getStr()
+      except CatchableError:
+        discard
+      if theme notin xThemes(cfg.staticDir):
+        resp Http400, @[("Content-Type", "application/json")], $ %*{"error": "unknown theme"}
+      else:
+        savePref("theme", theme, request)
+        respJson %*{"theme": theme}
 
     get "/api/experiments":
       respJson experimentsJson()

@@ -37,7 +37,7 @@ h1 { font-size: 18px; font-weight: 700; }
 
 .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-#batch {
+#batch, #theme {
   background: var(--panel-2);
   color: var(--text);
   border: 1px solid var(--border);
@@ -47,7 +47,7 @@ h1 { font-size: 18px; font-weight: 700; }
   max-width: 260px;
   cursor: pointer;
 }
-#batch:hover { filter: brightness(1.2); }
+#batch:hover, #theme:hover { filter: brightness(1.2); }
 
 .btn {
   background: var(--panel-2);
@@ -504,6 +504,8 @@ main { max-width: 860px; margin: 0 auto; padding: 24px; }
 .labs-item + .labs-item { margin-top: 10px; }
 #labsClassify .labs-item { margin-bottom: 10px; }
 .labs-note { color: var(--muted); font-size: 11px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border); }
+
+.labs-menu #theme { width: 100%; max-width: none; }
 
 /* Top bar contents sit in a centred 1060px band (a little wider than the 860px feed
    column) instead of stretching to the window edges; the background stays full width. */
