@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Feed Topics</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <header class="topbar">
@@ -16,23 +16,21 @@
     </form>
     <div class="controls">
       <select id="batch" title="Scrape batch" aria-label="Scrape batch"></select>
-      <label class="noise-toggle">
-        <input type="checkbox" id="noise" />
-        Show noise
-      </label>
       <button id="scrape" class="btn btn-primary">Scrape</button>
-      <button id="reclassify" class="btn">Reclassify</button>
       <details class="labs" id="labs">
-        <summary class="btn" title="Experimental features">Labs</summary>
+        <summary class="btn" title="AI features">Settings</summary>
         <div class="labs-menu">
-          <div class="labs-title">Experimental</div>
-          <label class="labs-item">
-            <input type="checkbox" id="labRecommend" disabled />
-            <span>
-              <b>Tweet recommendations</b>
-              <small>Opening a tweet adds a sidebar of 4–5 related tweets. The LLM writes three searches from the tweet and its replies, then picks the best results. Uses LLM calls for every tweet you open.</small>
-            </span>
-          </label>
+          <div class="labs-title">Classification</div>
+          <div id="labsClassify"></div>
+          <button type="button" id="reclassify" class="labs-action">
+            <b>Reclassify this batch</b>
+            <small>Re-runs the LLM that sorts the selected batch into topics and noise.</small>
+          </button>
+          <div class="labs-title">Translation</div>
+          <div id="labsTranslate"></div>
+          <div class="labs-title">Profiles &amp; tweets</div>
+          <div id="labsPages"></div>
+          <p class="labs-note">Every switch here uses LLM calls when on. Settings are saved on the server.</p>
         </div>
       </details>
     </div>
@@ -57,6 +55,6 @@
       </div>
     </form>
   </dialog>
-  <script src="app.js"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

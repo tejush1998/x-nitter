@@ -265,7 +265,7 @@
     pump();
   };
 
-  // With auto-translate off (Preferences), each candidate gets a Translate link.
+  // With auto-translate off (dashboard → Settings), each candidate gets a Translate link.
   const offer = (item) => {
     for (const target of item.targets) {
       const label = el("div", "translate-label");

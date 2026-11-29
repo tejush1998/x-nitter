@@ -244,25 +244,26 @@ async function render() {
   renderBatchSelect(snap);
 
   $("#stats").innerHTML = "";
-  const parts = [
-    ["tweets", stats.totalTweets],
-    ["classified", stats.assigned],
-    ["noise", stats.noise],
-  ];
-  for (const [label, val] of parts) {
+  const stat = (label, val) => {
     const span = document.createElement("span");
     span.innerHTML = `${label}: <b>${val}</b>`;
     $("#stats").appendChild(span);
-  }
-  const likedSpan = document.createElement("span");
-  likedSpan.className = `stat-liked${state.likedOnly ? " active" : ""}`;
-  likedSpan.innerHTML = `liked: <b>${stats.liked}</b>`;
-  likedSpan.title = state.likedOnly ? "Click to show all tweets" : "Click to show only liked tweets";
-  likedSpan.addEventListener("click", () => {
-    state.likedOnly = !state.likedOnly;
-    render().catch((err) => toast(err.message, "error"));
-  });
-  $("#stats").appendChild(likedSpan);
+    return span;
+  };
+  // A stat you can click to flip a filter (noise shown, liked only)
+  const toggleStat = (label, val, key, onTitle, offTitle) => {
+    const span = stat(label, val);
+    span.className = `stat-toggle${state[key] ? " active" : ""}`;
+    span.title = state[key] ? onTitle : offTitle;
+    span.addEventListener("click", () => {
+      state[key] = !state[key];
+      render().catch((err) => toast(err.message, "error"));
+    });
+  };
+  stat("tweets", stats.totalTweets);
+  stat("classified", stats.assigned);
+  toggleStat("noise", stats.noise, "noise", "Click to hide noise tweets", "Click to show noise tweets");
+  toggleStat("liked", stats.liked, "likedOnly", "Click to show all tweets", "Click to show only liked tweets");
   const last = stats.lastPollAt ? new Date(Number(stats.lastPollAt)).toLocaleString() : "never";
   const lastSpan = document.createElement("span");
   lastSpan.innerHTML = `last poll: <b>${last}</b>`;
@@ -422,15 +423,12 @@ $("#scrape").addEventListener("click", () => {
 });
 $("#reclassify").addEventListener("click", () => {
   console.log("[app] reclassify button clicked, state=", JSON.stringify(state));
+  $("#labs").open = false;
   runJob("reclassify");
 });
 console.log("[app] listeners attached, reclassify el=", $("#reclassify"));
 $("#batch").addEventListener("change", (e) => {
   state.batch = e.target.value ? String(e.target.value) : null;
-  render().catch((err) => toast(err.message, "error"));
-});
-$("#noise").addEventListener("change", (e) => {
-  state.noise = e.target.checked;
   render().catch((err) => toast(err.message, "error"));
 });
 
@@ -677,34 +675,73 @@ $("#peopleSearch").addEventListener("focusout", (e) => {
   if (e.relatedTarget && !$("#peopleSearch").contains(e.relatedTarget)) closePeople();
 });
 
-// Labs: experimental toggles, stored server-side so tweet pages honour them
+// Labs: switches for the AI features, stored server-side (/api/experiments)
+// so profile and tweet pages honour them too.
+const LABS = [
+  { key: "classify", box: "#labsClassify", name: "Classify on scrape",
+    desc: "Scrape sorts new tweets into topics and noise. Off: scrapes only fetch, new tweets land in Unsorted (and aren't translated) until you reclassify." },
+  { key: "feedTranslate", box: "#labsTranslate", name: "Translate feed tweets", needsTranslate: true,
+    desc: "After a scrape, non-English tweets in this feed are translated to English." },
+  { key: "pageTranslate", box: "#labsTranslate", name: "Auto-translate on pages", needsTranslate: true,
+    desc: "Profiles and tweet pages translate non-English tweets as they load. Off: each one gets a Translate link instead." },
+  { key: "summary", box: "#labsPages", name: "Profile summaries",
+    desc: "The ✦ button on profiles summarizes the last two weeks of someone's posts." },
+  { key: "recommend", box: "#labsPages", name: "Tweet recommendations",
+    desc: "Opening a tweet adds a sidebar of 4–5 related tweets. The LLM writes three searches from the tweet and its replies, then picks the best results. Uses LLM calls for every tweet you open." },
+];
+
+function buildLabs() {
+  for (const lab of LABS) {
+    const item = el("label", "labs-item");
+    const box = el("input");
+    box.type = "checkbox";
+    box.disabled = true;
+    box.dataset.lab = lab.key;
+    const text = el("span");
+    text.append(el("b", null, lab.name), el("small", null, lab.desc));
+    item.append(box, text);
+    $(lab.box).appendChild(item);
+    box.addEventListener("change", () => setLab(lab, box));
+  }
+}
+
+function showLabs(exp) {
+  for (const lab of LABS) {
+    const box = document.querySelector(`[data-lab="${lab.key}"]`);
+    const unavailable = lab.needsTranslate && !exp.translateConfigured;
+    box.checked = Boolean(exp[lab.key]) && !unavailable;
+    box.disabled = unavailable;
+    box.closest(".labs-item").title = unavailable ? "Translation is off in xtime.config.jsonc (\"translate\")" : "";
+  }
+}
+
 async function loadExperiments() {
   try {
-    const exp = await api("/api/experiments");
-    $("#labRecommend").checked = Boolean(exp.recommend);
-    $("#labRecommend").disabled = false;
+    showLabs(await api("/api/experiments"));
   } catch (err) {
     console.warn("[app:labs] load failed:", err.message);
   }
 }
-$("#labRecommend").addEventListener("change", async (e) => {
-  const on = e.target.checked;
-  e.target.disabled = true;
+
+async function setLab(lab, box) {
+  const on = box.checked;
+  box.disabled = true;
   try {
     const exp = await api("/api/experiments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recommend: on }),
+      body: JSON.stringify({ [lab.key]: on }),
     });
-    e.target.checked = Boolean(exp.recommend);
-    toast(`Tweet recommendations ${exp.recommend ? "on" : "off"}`, "success", 1500);
+    showLabs(exp);
+    toast(`${lab.name} ${exp[lab.key] ? "on" : "off"}`, "success", 1500);
   } catch (err) {
-    e.target.checked = !on;
-    toast(`Couldn't change Labs setting: ${err.message}`, "error", 5000);
-  } finally {
-    e.target.disabled = false;
+    box.checked = !on;
+    box.disabled = false;
+    toast(`Couldn't change setting: ${err.message}`, "error", 5000);
   }
-});
+}
+
+buildLabs();
 document.addEventListener("click", (e) => {
   if (!$("#labs").contains(e.target)) $("#labs").open = false;
 });

@@ -143,7 +143,7 @@
           head.hidden = false;
           refresh.hidden = true;
           body.innerHTML = "";
-          body.appendChild(el("div", "recommend-empty", "Recommendations are turned off. Turn them on from the dashboard's Labs menu."));
+          body.appendChild(el("div", "recommend-empty", "Recommendations are turned off. Turn them on from the dashboard's Settings menu."));
           return;
         }
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);

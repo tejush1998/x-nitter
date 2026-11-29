@@ -4,6 +4,7 @@ import karax/[karaxdsl, vdom]
 
 import renderutils
 import ../utils, ../types, ../prefs, ../formatters
+from ../xtime/xlabs import pageTranslateOn
 
 import jester
 
@@ -85,9 +86,9 @@ proc renderHead*(prefs: Prefs; cfg: Config; req: Request; titleText=""; desc="";
       script(src="/js/infiniteScroll.js?v=2", `defer`="")
 
     script(src="/js/follow.js?v=3", `defer`="")
-    script(src="/js/recommend.js?v=7", `defer`="")
+    script(src="/js/recommend.js?v=9", `defer`="")
     script(src="/js/summary.js?v=2", `defer`="")
-    script(src="/js/translate.js?v=2", `defer`="")
+    script(src="/js/translate.js?v=3", `defer`="")
 
     title:
       if titleText.len > 0:
@@ -147,7 +148,7 @@ proc renderMain*(body: VNode; req: Request; cfg: Config; prefs=defaultPrefs;
                rss, twitterLink, oembed)
 
     let bodyClass = if prefs.stickyNav: "fixed-nav" else: ""
-    body(class=bodyClass, data-translate=(if prefs.autoTranslate: "auto" else: "manual")):
+    body(class=bodyClass, data-translate=(if pageTranslateOn: "auto" else: "manual")):
       renderNavbar(cfg, req, rss, twitterLink)
 
       tdiv(class="container"):

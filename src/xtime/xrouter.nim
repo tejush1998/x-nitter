@@ -1,12 +1,12 @@
 # x-time jester router: UI + API (replaces server.js; CORS hack removed)
 import std/[json, strutils, asyncdispatch, options, os]
 import jester
-import xconfig, xstore, xscraper, xstatus, xengine, xjobs, xrecommend, xpeople, xsummary, xtranslate
+import xconfig, xstore, xscraper, xstatus, xengine, xjobs, xrecommend, xpeople, xsummary, xtranslate, xlabs
 import ../routes/router_utils
 
 # Re-export what nitter.nim needs, but NOT xstore.Tweet / Assignment
 # (clashes with types.Tweet inside jester's routes macro expansion).
-export xconfig, xjobs, xengine, xscraper, xstatus, xrecommend, xpeople, xsummary, xtranslate
+export xconfig, xjobs, xengine, xscraper, xstatus, xrecommend, xpeople, xsummary, xtranslate, xlabs
 export xstore except Tweet, Assignment
 
 var
@@ -15,8 +15,27 @@ var
 
 const recommendMetaKey* = "experiment.recommend"
 
+# Labs switches other than recommend: JSON name -> meta key, kept in xlabs
+const labsSwitches* = ["summary", "feedTranslate", "pageTranslate", "classify"]
+
+proc labsFlag*(name: string): ptr bool =
+  case name
+  of "summary": addr summaryOn
+  of "feedTranslate": addr feedTranslateOn
+  of "pageTranslate": addr pageTranslateOn
+  else: addr classifyOn
+
+proc loadLabs(store: XStore) =
+  ## Unset switches keep xlabs' defaults (on).
+  for name in labsSwitches:
+    let v = store.getMeta("experiment." & name)
+    if v.len > 0: labsFlag(name)[] = v == "1"
+
 proc experimentsJson*(): JsonNode =
-  %*{"recommend": recommendEnabled()}
+  result = %*{"recommend": recommendEnabled(),
+              "translateConfigured": translateEnabled()}
+  for name in labsSwitches:
+    result[name] = %labsFlag(name)[]
 
 proc createXTimeRouter*(store: XStore, conf: XTimeConf) =
   xtimeStore = store
@@ -24,6 +43,7 @@ proc createXTimeRouter*(store: XStore, conf: XTimeConf) =
   initRecommend(conf.recommend, store.getMeta(recommendMetaKey) == "1")
   initSummary(conf.summary, store)
   initTranslate(conf.translate, store)
+  loadLabs(store)
   router xtime:
 
     get "/xtime":
@@ -201,7 +221,7 @@ proc createXTimeRouter*(store: XStore, conf: XTimeConf) =
         resp Http400, @[("Content-Type", "application/json")], $ %*{"error": "id is required"}
       elif not recommendEnabled():
         resp Http409, @[("Content-Type", "application/json")], $ %*{
-          "error": "Recommendations are turned off (dashboard → Labs)", "disabled": true
+          "error": "Recommendations are turned off (dashboard → Settings)", "disabled": true
         }
       else:
         let refresh = @"refresh" == "1"
@@ -219,6 +239,10 @@ proc createXTimeRouter*(store: XStore, conf: XTimeConf) =
       let username = (@"username").strip(chars = {'@', ' '})
       if not validUsername(username):
         resp Http400, @[("Content-Type", "application/json")], $ %*{"error": "username is required"}
+      elif not summaryOn:
+        resp Http409, @[("Content-Type", "application/json")], $ %*{
+          "error": "Profile summaries are turned off (dashboard → Settings)", "disabled": true
+        }
       else:
         respJson summaryJson(username, refresh = @"refresh" == "1")
 
@@ -247,15 +271,25 @@ proc createXTimeRouter*(store: XStore, conf: XTimeConf) =
       respJson experimentsJson()
 
     post "/api/experiments":
-      # Labs toggles from the dashboard, e.g. {"recommend": true}; persisted in meta.
+      # Labs toggles from the dashboard, e.g. {"recommend": true, "classify": false};
+      # any subset of the switches, persisted in meta.
       try:
         let body = parseJson(request.body)
-        if body{"recommend"}.isNil or body{"recommend"}.kind != JBool:
-          resp Http400, @[("Content-Type", "application/json")], $ %*{"error": "recommend (bool) is required"}
+        var bad = body.kind != JObject
+        if not bad:
+          for key, val in body.pairs:
+            if val.kind != JBool or (key != "recommend" and key notin labsSwitches):
+              bad = true
+        if bad:
+          resp Http400, @[("Content-Type", "application/json")], $ %*{
+            "error": "expected booleans for any of: recommend, " & labsSwitches.join(", ")
+          }
         else:
-          let on = body{"recommend"}.getBool()
-          xtimeStore.setMeta(recommendMetaKey, if on: "1" else: "0")
-          setRecommendEnabled(on)
+          for key, val in body.pairs:
+            let on = val.getBool()
+            xtimeStore.setMeta("experiment." & key, if on: "1" else: "0")
+            if key == "recommend": setRecommendEnabled(on)
+            else: labsFlag(key)[] = on
           respJson experimentsJson()
       except CatchableError as e:
         resp Http400, @[("Content-Type", "application/json")], $ %*{"error": e.msg}

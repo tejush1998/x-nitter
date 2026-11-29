@@ -4,6 +4,7 @@ import karax/[karaxdsl, vdom, vstyles]
 
 import renderutils, search, timeline
 import ".."/[types, utils, formatters]
+from ../xtime/xlabs import summaryOn
 
 proc renderStat(num: int; class: string; text=""): VNode =
   let t = if text.len > 0: text else: class
@@ -37,9 +38,10 @@ proc renderUserCard*(user: User; prefs: Prefs; info: AccountInfo): VNode =
         linkUser(user, class="profile-card-username")
         button(class="profile-follow", data-username=user.username, title="Checking\u2026"):
           text "\u2026"
-        button(class="profile-summarize", data-username=user.username,
-               title="Summarize the last two weeks of posts"):
-          text "\u2726"
+        if summaryOn:
+          button(class="profile-summarize", data-username=user.username,
+                 title="Summarize the last two weeks of posts"):
+            text "\u2726"
 
     tdiv(class="profile-card-extra"):
       if user.bio.len > 0:
