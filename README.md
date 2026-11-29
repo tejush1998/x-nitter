@@ -9,10 +9,14 @@ One scrape. One list. And you've caught up.
   <img src="screenshots/2.png" alt="Screenshot 2" width="49%">
 </p>
 
-## What can I not do?
+## What can I do and not do?
 
-You can not post, reply, or scroll a regular chronological home timeline. If that sounds hard. It is. But it has several benefits. 
+You can't post, reply, or scroll a regular chronological home timeline. If that
+sounds hard, it is. But that's the point: nothing to
+post, no replies to check, nothing pulling you back in every five minutes.
 
+You can still like a tweet or follow someone. Those are one-sided: you act on
+what you read, and nothing comes back to pull you in.
 ## What else can I do?
 
 - **Tweet recommendations** — switch it on
