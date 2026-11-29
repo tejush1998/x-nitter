@@ -141,10 +141,9 @@ proc buildClassifySystemPrompt*(topics: seq[string], maxTopics: int): string =
   lines.add("""Mark noise=true for: ads, memes, engagement bait, motivational quotes, off-topic posts, shoutouts, low-effort replies; pure negativity without a solution, alternative, or takeaway; heavy personal opinion with low insight, UNLESS it contains a generalizable insight.
 Facts, mechanics, comparisons, data, reasoning, or a concrete takeaway are NOT noise.
 When in doubt, prefer noise=true. Noisy tweets still get the most accurate topic.
-confidence is 0..1. lang is the tweet language as a lowercase ISO 639-1 code ("en" for mostly English).
-nouns is a list of 0-8 proper names only — specific people, organizations, companies, products, software, places, events named in the tweet (examples: "OpenAI", "Claude Code", "Nvidia", "India", "WWDC"). Never common nouns, generic concepts or technologies ("agent", "software", "model", "tariffs", "gpu"). If the tweet names nothing proper, use [].""")
+confidence is 0..1. lang is the tweet language as a lowercase ISO 639-1 code ("en" for mostly English).""")
   lines.add("""Respond with JSON only, no commentary, in exactly this shape:
-{"results":[{"tweet_id":"...","topic":"...","noise":false,"confidence":0.8,"lang":"en","nouns":["..."]}]}
+{"results":[{"tweet_id":"...","topic":"...","noise":false,"confidence":0.8,"lang":"en"}]}
 Include exactly one result per input tweet, using the same tweet_id values.""")
   lines.join("\n")
 
@@ -217,12 +216,6 @@ proc classifyChunk(tweets: seq[Tweet], opts: ClassifyOpts, systemPrompt: string,
         conf = some(r{"confidence"}.getFloat())
       elif r{"confidence"} != nil and r{"confidence"}.kind == JInt:
         conf = some(r{"confidence"}.getInt().float)
-      var nouns: seq[string] = @[]
-      if r{"nouns"} != nil and r{"nouns"}.kind == JArray:
-        for n in r{"nouns"}:
-          if n.kind == JString:
-            let noun = n.getStr().strip().toLowerAscii()
-            if noun.len > 0 and noun.len <= 64: nouns.add noun
       var topic = if r{"topic"} != nil and r{"topic"}.kind == JString and
           r{"topic"}.getStr().len > 0: r{"topic"}.getStr() else: "other"
       if allowed.len > 0:
@@ -235,8 +228,7 @@ proc classifyChunk(tweets: seq[Tweet], opts: ClassifyOpts, systemPrompt: string,
         topic: topic,
         noise: r{"noise"} != nil and r{"noise"}.getBool(),
         confidence: conf,
-        lang: langOf(r{"lang"}.getStr()),
-        nouns: nouns
+        lang: langOf(r{"lang"}.getStr())
       )
       count.inc
   addClassifyProgress(count)
