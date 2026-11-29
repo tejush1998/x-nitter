@@ -16,11 +16,13 @@ You can not post, reply, or scroll a regular chronological home timeline. If tha
 ## What else can I do?
 
 - **Tweet recommendations** — switch it on
-  from the dashboard's **Labs** menu; While it is on, every tweet page gets a **Recommended** button
+  from the dashboard's **Settings** menu. While it is on, every tweet page gets a **Recommended** button
   in the sidebar; clicking it finds 4-5 tweets worth reading next (nothing
   runs until you click). The LLM reads the tweet and a sample of its replies,
   writes three X searches (the core topic, an angle the replies raise, and
   fresh takes), then picks the best results with a one-line reason each.
+  The picks are optimized for similarity to the tweet you're reading, not
+  for clicks.
 - **Profile summaries**: the ✦ button next to a profile's follow button
   toggles a section above the bio summarizing the user's posts, quotes and
   replies from the last two weeks (up to 100, no plain retweets): a
