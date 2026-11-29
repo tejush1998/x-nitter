@@ -93,7 +93,9 @@ routes:
     applyUrlPrefs()
 
   get "/":
-    resp renderMain(renderSearch(), request, cfg, requestPrefs())
+    # x-time: the home page is your topic timeline (Nitter's search is at /search;
+    # "/?prefs=..." links are applied by the before hook, which then lands here)
+    redirect("/xtime/")
 
   get "/about":
     resp renderMain(renderAbout(), request, cfg, requestPrefs())
