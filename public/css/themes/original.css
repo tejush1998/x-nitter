@@ -1,0 +1,47 @@
+/* "Original": the For You timeline's own look (public/xtime/style.css :root),
+   as a Nitter theme so profiles, tweet pages and search match it. */
+body {
+    --bg_color: #0d1117;
+    --fg_color: #e6edf3;
+    --fg_faded: #8b949e;
+    --fg_dark: var(--fg_faded);
+    --fg_nav: var(--accent);
+
+    --bg_panel: #161b22;
+    --bg_elements: #1c2330;
+    --bg_overlays: #161b22;
+    --bg_hover: #1c2330;
+
+    --grey: var(--fg_faded);
+    --dark_grey: #2d3542;
+    --darker_grey: #232a36;
+    --darkest_grey: #1c2330;
+    --border_grey: #2d3542;
+
+    --accent: #58a6ff;
+    --accent_light: #9ccbff;
+    --accent_dark: #2f6fb8;
+    --accent_border: #58a6ff96;
+
+    --play_button: var(--accent);
+    --play_button_hover: var(--accent_light);
+
+    --more_replies_dots: #3b6ea8;
+    --error_red: #f85149;
+
+    --verified_blue: var(--accent);
+    --icon_text: var(--fg_color);
+
+    --tab: var(--grey);
+    --tab_selected: var(--accent);
+
+    --profile_stat: var(--fg_color);
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.search-bar > form input::placeholder {
+    color: var(--fg_faded);
+}

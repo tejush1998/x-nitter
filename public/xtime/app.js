@@ -8,8 +8,6 @@ const state = {
   batch: null, // null = latest batch
   currentBatch: null,
   _lastActive: null,
-  view: "topics",
-  nounTweets: {}, // noun -> tweets cache for the current snapshot
 };
 
 function el(tag, className, text) {
@@ -207,69 +205,6 @@ function topicEl(t) {
   return box;
 }
 
-function nounEl(n, maxCount) {
-  const box = document.createElement("section");
-  box.className = "noun";
-  const ratio = maxCount > 0 ? n.count / maxCount : 0;
-  box.dataset.w = ratio >= 0.5 ? "3" : ratio >= 0.2 ? "2" : "1";
-
-  const head = document.createElement("div");
-  head.className = "noun-head";
-
-  const chevron = document.createElement("span");
-  chevron.className = "chevron";
-  const name = document.createElement("span");
-  name.className = "noun-name";
-  name.textContent = n.noun;
-  const count = document.createElement("span");
-  count.className = "noun-count";
-  count.textContent = `${n.count} ${n.count === 1 ? "tweet" : "tweets"}`;
-
-  head.append(chevron, name, count);
-
-  const body = document.createElement("div");
-  body.className = "noun-body";
-
-  const loadTweets = async () => {
-    body.innerHTML = "";
-    body.appendChild(el("div", "empty", "Loading…"));
-    try {
-      const q = [`noun=${encodeURIComponent(n.noun)}`, `noise=${state.noise ? 1 : 0}`];
-      if (state.batch) q.push(`batch=${encodeURIComponent(state.batch)}`);
-      if (state.likedOnly) q.push("liked=1");
-      const res = await api(`/api/nouns?${q.join("&")}`);
-      body.innerHTML = "";
-      if (!res.tweets.length) {
-        body.appendChild(el("div", "empty", "No tweets for this noun."));
-      }
-      for (const tw of res.tweets) body.appendChild(tweetEl(tw));
-      state.nounTweets[n.noun] = res.tweets;
-    } catch (err) {
-      body.innerHTML = "";
-      body.appendChild(el("div", "empty", `Failed to load: ${err.message}`));
-      toast(`Failed to load tweets for "${n.noun}": ${err.message}`, "error", 5000);
-    }
-  };
-
-  head.addEventListener("click", async () => {
-    if (box.classList.contains("open")) {
-      box.classList.remove("open");
-      localStorage.setItem(`nounOpen:${n.noun}`, "0");
-      return;
-    }
-    if (!body.childNodes.length) await loadTweets();
-    box.classList.add("open");
-    localStorage.setItem(`nounOpen:${n.noun}`, "1");
-  });
-  if (localStorage.getItem(`nounOpen:${n.noun}`) === "1") {
-    loadTweets();
-    box.classList.add("open");
-  }
-
-  box.append(head, body);
-  return box;
-}
-
 function fmtBatch(id, latest) {
   if (!id) return "—";
   const batchDate = latest || Number(id);
@@ -309,54 +244,35 @@ async function render() {
   renderBatchSelect(snap);
 
   $("#stats").innerHTML = "";
-  const parts = [
-    ["tweets", stats.totalTweets],
-    ["classified", stats.assigned],
-    ["noise", stats.noise],
-  ];
-  for (const [label, val] of parts) {
+  const stat = (label, val) => {
     const span = document.createElement("span");
     span.innerHTML = `${label}: <b>${val}</b>`;
     $("#stats").appendChild(span);
-  }
-  const likedSpan = document.createElement("span");
-  likedSpan.className = `stat-liked${state.likedOnly ? " active" : ""}`;
-  likedSpan.innerHTML = `liked: <b>${stats.liked}</b>`;
-  likedSpan.title = state.likedOnly ? "Click to show all tweets" : "Click to show only liked tweets";
-  likedSpan.addEventListener("click", () => {
-    state.likedOnly = !state.likedOnly;
-    render().catch((err) => toast(err.message, "error"));
-  });
-  $("#stats").appendChild(likedSpan);
+    return span;
+  };
+  // A stat you can click to flip a filter (noise shown, liked only)
+  const toggleStat = (label, val, key, onTitle, offTitle) => {
+    const span = stat(label, val);
+    span.className = `stat-toggle${state[key] ? " active" : ""}`;
+    span.title = state[key] ? onTitle : offTitle;
+    span.addEventListener("click", () => {
+      state[key] = !state[key];
+      render().catch((err) => toast(err.message, "error"));
+    });
+  };
+  stat("tweets", stats.totalTweets);
+  stat("classified", stats.assigned);
+  toggleStat("noise", stats.noise, "noise", "Click to hide noise tweets", "Click to show noise tweets");
+  toggleStat("liked", stats.liked, "likedOnly", "Click to show all tweets", "Click to show only liked tweets");
   const last = stats.lastPollAt ? new Date(Number(stats.lastPollAt)).toLocaleString() : "never";
   const lastSpan = document.createElement("span");
   lastSpan.innerHTML = `last poll: <b>${last}</b>`;
   $("#stats").appendChild(lastSpan);
 
   $("#topicList").innerHTML = "";
-  $("#nounList").innerHTML = "";
-  const showTopics = state.view === "topics";
-  $("#topicList").hidden = !showTopics;
-  $("#nounList").hidden = showTopics;
-  const emptyMsg = showTopics
-    ? (state.likedOnly
-      ? "No liked tweets in this batch."
-      : "No topics yet. Run a scrape or reclassify to populate.")
-    : "No nouns yet. Nouns are extracted when tweets are classified — run a scrape or reclassify.";
-  if (!showTopics) {
-    state.nounTweets = {};
-    const nouns = snap.nouns ?? [];
-    if (!nouns.length) {
-      const empty = document.createElement("div");
-      empty.className = "empty";
-      empty.textContent = emptyMsg;
-      $("#nounList").appendChild(empty);
-      return;
-    }
-    const maxCount = nouns.length ? nouns[0].count : 0;
-    for (const n of nouns) $("#nounList").appendChild(nounEl(n, maxCount));
-    return;
-  }
+  const emptyMsg = state.likedOnly
+    ? "No liked tweets in this batch."
+    : "No topics yet. Run a scrape or reclassify to populate.";
   if (!rows.length) {
     const empty = document.createElement("div");
     empty.className = "empty";
@@ -501,31 +417,18 @@ async function runJob(kind) {
 }
 
 console.log("[app] listeners attaching...");
-for (const tab of document.querySelectorAll("#viewToggle .view-tab")) {
-  tab.addEventListener("click", () => {
-    state.view = tab.dataset.view;
-    for (const t of document.querySelectorAll("#viewToggle .view-tab")) {
-      t.classList.toggle("active", t === tab);
-      t.setAttribute("aria-selected", t === tab ? "true" : "false");
-    }
-    render().catch((err) => toast(err.message, "error"));
-  });
-}
 $("#scrape").addEventListener("click", () => {
   console.log("[app] scrape button clicked");
   runJob("scrape");
 });
 $("#reclassify").addEventListener("click", () => {
   console.log("[app] reclassify button clicked, state=", JSON.stringify(state));
+  $("#labs").open = false;
   runJob("reclassify");
 });
 console.log("[app] listeners attached, reclassify el=", $("#reclassify"));
 $("#batch").addEventListener("change", (e) => {
   state.batch = e.target.value ? String(e.target.value) : null;
-  render().catch((err) => toast(err.message, "error"));
-});
-$("#noise").addEventListener("change", (e) => {
-  state.noise = e.target.checked;
   render().catch((err) => toast(err.message, "error"));
 });
 
@@ -772,34 +675,73 @@ $("#peopleSearch").addEventListener("focusout", (e) => {
   if (e.relatedTarget && !$("#peopleSearch").contains(e.relatedTarget)) closePeople();
 });
 
-// Labs: experimental toggles, stored server-side so tweet pages honour them
+// Labs: switches for the AI features, stored server-side (/api/experiments)
+// so profile and tweet pages honour them too.
+const LABS = [
+  { key: "classify", box: "#labsClassify", name: "Classify on scrape",
+    desc: "Scrape sorts new tweets into topics and noise. Off: scrapes only fetch, new tweets land in Unsorted (and aren't translated) until you reclassify." },
+  { key: "feedTranslate", box: "#labsTranslate", name: "Translate feed tweets", needsTranslate: true,
+    desc: "After a scrape, non-English tweets in this feed are translated to English." },
+  { key: "pageTranslate", box: "#labsTranslate", name: "Auto-translate on pages", needsTranslate: true,
+    desc: "Profiles and tweet pages translate non-English tweets as they load. Off: each one gets a Translate link instead." },
+  { key: "summary", box: "#labsPages", name: "Profile summaries",
+    desc: "The ✦ button on profiles summarizes the last two weeks of someone's posts." },
+  { key: "recommend", box: "#labsPages", name: "Tweet recommendations",
+    desc: "Opening a tweet adds a sidebar of 4–5 related tweets. The LLM writes three searches from the tweet and its replies, then picks the best results. Uses LLM calls for every tweet you open." },
+];
+
+function buildLabs() {
+  for (const lab of LABS) {
+    const item = el("label", "labs-item");
+    const box = el("input");
+    box.type = "checkbox";
+    box.disabled = true;
+    box.dataset.lab = lab.key;
+    const text = el("span");
+    text.append(el("b", null, lab.name), el("small", null, lab.desc));
+    item.append(box, text);
+    $(lab.box).appendChild(item);
+    box.addEventListener("change", () => setLab(lab, box));
+  }
+}
+
+function showLabs(exp) {
+  for (const lab of LABS) {
+    const box = document.querySelector(`[data-lab="${lab.key}"]`);
+    const unavailable = lab.needsTranslate && !exp.translateConfigured;
+    box.checked = Boolean(exp[lab.key]) && !unavailable;
+    box.disabled = unavailable;
+    box.closest(".labs-item").title = unavailable ? "Translation is off in xtime.config.jsonc (\"translate\")" : "";
+  }
+}
+
 async function loadExperiments() {
   try {
-    const exp = await api("/api/experiments");
-    $("#labRecommend").checked = Boolean(exp.recommend);
-    $("#labRecommend").disabled = false;
+    showLabs(await api("/api/experiments"));
   } catch (err) {
     console.warn("[app:labs] load failed:", err.message);
   }
 }
-$("#labRecommend").addEventListener("change", async (e) => {
-  const on = e.target.checked;
-  e.target.disabled = true;
+
+async function setLab(lab, box) {
+  const on = box.checked;
+  box.disabled = true;
   try {
     const exp = await api("/api/experiments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ recommend: on }),
+      body: JSON.stringify({ [lab.key]: on }),
     });
-    e.target.checked = Boolean(exp.recommend);
-    toast(`Tweet recommendations ${exp.recommend ? "on" : "off"}`, "success", 1500);
+    showLabs(exp);
+    toast(`${lab.name} ${exp[lab.key] ? "on" : "off"}`, "success", 1500);
   } catch (err) {
-    e.target.checked = !on;
-    toast(`Couldn't change Labs setting: ${err.message}`, "error", 5000);
-  } finally {
-    e.target.disabled = false;
+    box.checked = !on;
+    box.disabled = false;
+    toast(`Couldn't change setting: ${err.message}`, "error", 5000);
   }
-});
+}
+
+buildLabs();
 document.addEventListener("click", (e) => {
   if (!$("#labs").contains(e.target)) $("#labs").open = false;
 });
@@ -835,3 +777,98 @@ maybePromptScrape();
 
 refreshStatus().catch(() => {});
 setInterval(refreshStatus, 2000);
+
+// Theme picker (Settings menu). It shares Nitter's theme preference through
+// /api/theme, so picking one here also changes profiles and tweet pages, and a
+// theme picked in Nitter's Preferences shows up here. "Original" is this page's
+// own look; Nitter has a matching css/themes/original.css, so it is shared too.
+// The last theme is cached locally so the page paints in it before the server
+// answers.
+const THEME_KEY = "xtime:theme";
+const SHARED_KEY = "xtime:themeShared"; // set once Original became a shared theme
+const ORIGINAL = "Original";
+
+function applyTheme(name) {
+  let link = document.getElementById("xtTheme");
+  const original = name === ORIGINAL;
+  document.body.classList.toggle("nt", !original);
+  if (original) {
+    link?.remove(); // style.css already is this look
+    return;
+  }
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.id = "xtTheme";
+    document.head.appendChild(link); // after themes.css, so the theme's colours win
+  }
+  link.href = `/css/themes/${name.toLowerCase().replace(/ /g, "_")}.css`;
+}
+
+function storageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+function fillThemes(themes, current) {
+  const sel = $("#theme");
+  sel.innerHTML = "";
+  const list = themes.includes(ORIGINAL) ? themes : [ORIGINAL, ...themes];
+  for (const t of list) {
+    const o = document.createElement("option");
+    o.value = t;
+    o.textContent = t;
+    o.selected = t === current;
+    sel.appendChild(o);
+  }
+}
+
+async function saveTheme(name) {
+  await api("/api/theme", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ theme: name }),
+  });
+}
+
+(async function initTheme() {
+  const cached = storageGet(THEME_KEY) || ORIGINAL;
+  applyTheme(cached);
+  fillThemes([cached], cached);
+  try {
+    let { theme, themes } = await api("/api/theme");
+    // Before Original was shared, picking it here left Nitter's theme alone.
+    // Carry that choice over to Nitter once instead of dropping it.
+    if (!storageGet(SHARED_KEY) && cached === ORIGINAL && theme !== ORIGINAL) {
+      await saveTheme(ORIGINAL);
+      theme = ORIGINAL;
+    }
+    storageSet(SHARED_KEY, "1");
+    const current = themes.includes(theme) ? theme : cached;
+    fillThemes(themes, current);
+    applyTheme(current);
+    storageSet(THEME_KEY, current);
+  } catch (err) {
+    console.warn("[app:theme] load failed:", err.message);
+  }
+})();
+
+$("#theme").addEventListener("change", async (e) => {
+  const name = e.target.value;
+  applyTheme(name);
+  storageSet(THEME_KEY, name);
+  try {
+    await saveTheme(name);
+  } catch (err) {
+    toast(`Couldn't save the theme for Nitter pages: ${err.message}`, "error", 5000);
+  }
+});

@@ -119,6 +119,8 @@
       refresh.disabled = data.status === "running";
       if (data.status === "done") {
         body.appendChild(renderPicks(data));
+        // picks are injected long after /js/translate.js first scanned the page
+        window.__xtimeScan?.();
       } else {
         body.appendChild(renderSteps(data));
         if (data.status === "error") body.appendChild(el("div", "recommend-error", data.error));
@@ -141,7 +143,7 @@
           head.hidden = false;
           refresh.hidden = true;
           body.innerHTML = "";
-          body.appendChild(el("div", "recommend-empty", "Recommendations are turned off. Turn them on from the dashboard's Labs menu."));
+          body.appendChild(el("div", "recommend-empty", "Recommendations are turned off. Turn them on from the dashboard's Settings menu."));
           return;
         }
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);

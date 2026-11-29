@@ -23,12 +23,7 @@ type
 
   TranslateOpts* = object
     enabled*: bool
-    model*: string
-    baseUrl*: string
-    apiKeyEnv*: string
-    timeoutMs*: int
-    reasoningEffort*: string
-    providers*: seq[LlmProvider]  # live page translation: provider, then fallbacks in order
+    providers*: seq[LlmProvider]  # provider, then fallbacks in order
 
   RecommendOpts* = object
     providers*: seq[LlmProvider]  # tried in order until one answers
@@ -127,11 +122,6 @@ proc loadXTimeConf*(path = "xtime.config.jsonc"): XTimeConf =
     ),
     translate: TranslateOpts(
       enabled: raw{"translate"}.getBool(true),
-      model: p.model,
-      baseUrl: p.baseUrl,
-      apiKeyEnv: p.apiKeyEnv,
-      timeoutMs: p.timeoutMs,
-      reasoningEffort: p.reasoningEffort,
       providers: withFallback
     ),
     recommend: RecommendOpts(
