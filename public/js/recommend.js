@@ -119,6 +119,8 @@
       refresh.disabled = data.status === "running";
       if (data.status === "done") {
         body.appendChild(renderPicks(data));
+        // picks are injected long after /js/translate.js first scanned the page
+        window.__xtimeScan?.();
       } else {
         body.appendChild(renderSteps(data));
         if (data.status === "error") body.appendChild(el("div", "recommend-error", data.error));

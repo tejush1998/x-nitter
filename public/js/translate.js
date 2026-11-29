@@ -65,35 +65,45 @@
 
   // ------------------------------------------------------------ what to send
 
-  const items = new Map(); // key → { key, text, targets: [{ node, src, label }] }
+  // Scans what is on the page right now. /js/recommend.js calls it again when
+  // it fills the Recommended sidebar, whose tweets arrive after this script.
+  const seen = new WeakSet();
 
-  const add = (key, node, wanted) => {
-    const src = extract(node);
-    if (!src.text || !wanted(src.text)) return;
-    let item = items.get(key);
-    if (!item) items.set(key, (item = { key, text: src.text, targets: [], pending: false }));
-    item.targets.push({ node, src, label: null });
+  const scan = () => {
+    const items = new Map(); // key → { key, text, targets: [{ node, src, label }] }
+
+    const add = (key, node, wanted) => {
+      if (seen.has(node)) return;
+      const src = extract(node);
+      if (!src.text || !wanted(src.text)) return;
+      seen.add(node);
+      let item = items.get(key);
+      if (!item) items.set(key, (item = { key, text: src.text, targets: [], pending: false }));
+      item.targets.push({ node, src, label: null });
+    };
+
+    const tweetLangs = [];
+    for (const node of document.querySelectorAll(".tweet-content[data-tid], .quote-text[data-tid]")) {
+      if (!node.getClientRects().length) continue; // hidden by the current view
+      const lang = node.dataset.lang;
+      tweetLangs.push(lang);
+      // X labels English well; "und" or no code at all gets the script check
+      add(node.dataset.tid, node, (text) =>
+        lang && lang !== "und" ? isForeign(lang) : hasNonLatin(text));
+    }
+
+    // Bios carry no language code: send one written in another script, or one
+    // on a profile whose tweets are mostly not English.
+    const bio = document.querySelector(".profile-bio[data-uid] > p");
+    if (bio) {
+      const known = tweetLangs.filter((l) => l === "en" || isForeign(l));
+      const foreign = known.filter(isForeign).length;
+      const mostlyForeign = known.length > 0 && foreign / known.length > 0.5;
+      add(`bio:${bio.parentElement.dataset.uid}`, bio, (text) => mostlyForeign || hasNonLatin(text));
+    }
+
+    return [...items.values()];
   };
-
-  const tweetLangs = [];
-  for (const node of document.querySelectorAll(".tweet-content[data-tid], .quote-text[data-tid]")) {
-    if (!node.getClientRects().length) continue; // hidden by the current view
-    const lang = node.dataset.lang;
-    tweetLangs.push(lang);
-    // X labels English well; "und" or no code at all gets the script check
-    add(node.dataset.tid, node, (text) =>
-      lang && lang !== "und" ? isForeign(lang) : hasNonLatin(text));
-  }
-
-  // Bios carry no language code: send one written in another script, or one
-  // on a profile whose tweets are mostly not English.
-  const bio = document.querySelector(".profile-bio[data-uid] > p");
-  if (bio) {
-    const known = tweetLangs.filter((l) => l === "en" || isForeign(l));
-    const foreign = known.filter(isForeign).length;
-    const mostlyForeign = known.length > 0 && foreign / known.length > 0.5;
-    add(`bio:${bio.parentElement.dataset.uid}`, bio, (text) => mostlyForeign || hasNonLatin(text));
-  }
 
   // ------------------------------------------------------------ progress box
 
@@ -271,7 +281,11 @@
     }
   };
 
-  const list = [...items.values()];
-  if (auto) queue(list);
-  else list.forEach(offer);
+  const run = () => {
+    const list = scan();
+    if (auto) queue(list);
+    else list.forEach(offer);
+  };
+  window.__xtimeScan = run;
+  run();
 })();
