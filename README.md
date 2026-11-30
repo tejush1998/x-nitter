@@ -21,7 +21,7 @@ post, no replies to check, nothing pulling you back in every five minutes.
 
 You can still like a tweet or follow someone. Those are one-sided: you act on
 what you read, and nothing comes back to pull you in.
-## What else can I do?
+## What does it do that X can't?
 
 - **Tweet recommendations** — switch it on
   from the dashboard's **Settings** menu. While it is on, every tweet page gets a **Recommended** button
