@@ -8,14 +8,10 @@ One scrape. One list. And you've caught up. No infinite scroll, no replies, no p
 Self-hosted, free and open source.
 
 <p align="center">
-  <img src="screenshots/x-zen.gif" alt="A doomscroll gets pulled into X Zen's list of topics, and the list ends" width="100%">
+  <img src="screenshots/x-zen.gif" alt="A doomscroll gets pulled into X Zen's list of topics, the list ends, and a tweet opens in Nitter with its replies and the author's profile" width="100%">
 </p>
 
 The best way to keep up with your feed is as a list of topics. It saves you from excessive context switching and keeps doomscrolling from taking over. It's about taking in information with a level head, and taking back your time without the fear of missing out.
-
-<p align="center">
-  <img src="screenshots/x-zen-nitter.gif" alt="Searching for a person from the topic list, opening their profile and timeline, then one of their tweets" width="100%">
-</p>
 
 ## What can I do and not do?
 
