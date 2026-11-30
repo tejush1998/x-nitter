@@ -5,7 +5,7 @@
 **Your X feed as a short list of topics. Then it ends.**
 
 One scrape. One list. And you've caught up. No infinite scroll, no replies, no posting.
-Self-hosted, free and open source (this repo is `x-nitter`, built on Nitter).
+Self-hosted, free and open source.
 
 <p align="center">
   <img src="screenshots/x-zen.gif" alt="A doomscroll gets pulled into X Zen's list of topics, and the list ends" width="100%">
@@ -14,8 +14,7 @@ Self-hosted, free and open source (this repo is `x-nitter`, built on Nitter).
 The best way to keep up with your feed is as a list of topics. It saves you from excessive context switching and keeps doomscrolling from taking over. It's about taking in information with a level head, and taking back your time without the fear of missing out.
 
 <p align="center">
-  <img src="screenshots/1.png" alt="Screenshot 1" width="49%">
-  <img src="screenshots/2.png" alt="Screenshot 2" width="49%">
+  <img src="screenshots/x-zen-nitter.gif" alt="Searching for a person from the topic list, opening their profile and timeline, then one of their tweets" width="100%">
 </p>
 
 ## What can I do and not do?
