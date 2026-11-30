@@ -1,8 +1,17 @@
-# x-nitter
+<p align="center"><img src="public/xtime/logo.svg" width="88" alt=""></p>
+
+# X Zen
+
+**Your X feed as a short list of topics. Then it ends.**
+
+One scrape. One list. And you've caught up. No infinite scroll, no replies, no posting.
+Self-hosted, free and open source (this repo is `x-nitter`, built on Nitter).
+
+<p align="center">
+  <img src="screenshots/x-zen.gif" alt="A doomscroll gets pulled into X Zen's list of topics, and the list ends" width="100%">
+</p>
 
 The best way to keep up with your feed is as a list of topics. It saves you from excessive context switching and keeps doomscrolling from taking over. It's about taking in information with a level head, and taking back your time without the fear of missing out.
-
-One scrape. One list. And you've caught up.
 
 <p align="center">
   <img src="screenshots/1.png" alt="Screenshot 1" width="49%">
@@ -60,13 +69,46 @@ API (the default config uses [OpenRouter](https://openrouter.ai/keys)).
    docker compose up -d --build
    ```
 
-4. Open `http://localhost:8080/xtime/` and click **Scrape**. Nitter's own
+4. Open `http://localhost:8080` and click **Scrape**. Nitter's own
    pages (profiles, tweets, search, RSS) are at `http://localhost:8080/`.
 
 Settings are in `data/xtime.config.jsonc`, each explained in a comment; run
 `docker compose restart` after editing. When a scrape fails with "Cookies are
 expired or invalid", put fresh values in `.env` and run
 `docker compose up -d --force-recreate`.
+
+## FAQ
+
+**Are my cookies safe?** `auth_token` and `ct0` stay in `.env` on your
+machine and are only sent to x.com, the same way your browser sends them.
+The only other service X Zen talks to is the LLM you configure. It gets tweet
+text to sort and translate, never your cookies.
+
+**Can my X account get banned?** Possibly, as with any Nitter setup:
+automated use is against X's terms. I've been using this for months at this point. Yet to face any issue.
+
+**What does it cost?** X Zen is free. The LLM calls are on your key: a
+scrape sends the new tweets (about 60) to the LLM to name the topics and sort
+the tweets, plus any translations. On a small, fast model that's a fraction
+of a cent per scrape.
+
+**Can I use a local model?** Any OpenAI-compatible server that supports JSON
+mode should work, with no API key. Add a provider in
+`data/xtime.config.jsonc` and set `"provider"` to it, for example:
+
+```jsonc
+"local": {
+  "model": "qwen3:8b",
+  // Docker: the host machine is host.docker.internal, not localhost
+  "baseUrl": "http://host.docker.internal:11434/v1",
+  "apiKeyEnv": ""
+}
+```
+
+**Why not just use the Following tab?** It's still a feed: chronological,
+mixed topics, and it never ends. X Zen reads your For You feed (the one that
+knows what you're into), groups it by topic so you aren't jumping from
+politics to AI to crypto, and stops when you've seen it all.
 
 ## Without Docker
 
