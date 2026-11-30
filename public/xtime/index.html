@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Feed Topics</title>
-  <link rel="stylesheet" href="style.css?v=7" />
+  <title>X Zen</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css?v=12" />
   <link rel="stylesheet" href="themes.css?v=1" />
 </head>
 <body>
   <header class="topbar">
-    <h1>For You feed</h1>
+    <h1 class="brand"><img src="logo.svg" alt="" /> X Zen</h1>
     <form class="people-search" id="peopleSearch" role="search" autocomplete="off">
       <input type="search" id="peopleInput" placeholder="Search people" aria-label="Search people"
              aria-controls="peopleMenu" aria-expanded="false" />
@@ -17,6 +18,7 @@
     </form>
     <div class="controls">
       <select id="batch" title="Scrape batch" aria-label="Scrape batch"></select>
+      <button id="shareBtn" class="btn" type="button" disabled>Share</button>
       <button id="scrape" class="btn btn-primary">Scrape</button>
       <details class="labs" id="labs">
         <summary class="btn" title="Theme and AI features">Settings</summary>
@@ -43,6 +45,10 @@
 
   <main>
     <section class="stats" id="stats"></section>
+    <section class="scrape-anim" id="scrapeAnim" hidden aria-live="polite">
+      <canvas aria-hidden="true"></canvas>
+      <div class="sa-text"><b class="sa-phase"></b><span class="sa-detail"></span></div>
+    </section>
     <section class="topic-list" id="topicList"></section>
   </main>
 
@@ -58,6 +64,19 @@
       </div>
     </form>
   </dialog>
-  <script src="app.js?v=6"></script>
+  <dialog id="shareModal" class="share-modal">
+    <h2>Share today's topics</h2>
+    <p>Only topic names and counts, no tweets or handles.</p>
+    <img alt="Today's topics as an image" />
+    <div class="share-note" role="status"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn" data-act="close">Close</button>
+      <button type="button" class="btn" data-act="text">Copy as text</button>
+      <button type="button" class="btn" data-act="download">Download PNG</button>
+      <button type="button" class="btn btn-primary" data-act="copy">Copy image</button>
+    </div>
+  </dialog>
+  <script src="zen.js?v=7"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
