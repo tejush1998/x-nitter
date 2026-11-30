@@ -525,3 +525,81 @@ main { max-width: 860px; margin: 0 auto; padding: 24px; }
 @media (max-width: 760px) {
   .topbar { height: auto; flex-wrap: wrap; padding: 8px 16px; }
 }
+
+/* X Zen brand in the top bar */
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { width: 30px; height: 30px; border-radius: 8px; }
+
+/* Scrape animation (zen.js): tweets pulled into a vortex and sorted into topic rows */
+.scrape-anim {
+  max-width: 75%;
+  margin-bottom: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  animation: sa-in 0.35s ease-out;
+  transition: opacity 0.4s, transform 0.4s;
+}
+.scrape-anim canvas { display: block; width: 100%; height: 150px; }
+.scrape-anim .sa-text {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--border);
+}
+.scrape-anim .sa-phase { font-weight: 600; }
+.scrape-anim .sa-detail { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.scrape-anim.sa-error .sa-phase { color: #f85149; }
+.scrape-anim.sa-closing { opacity: 0; transform: translateY(-6px); }
+@keyframes sa-in { from { opacity: 0; transform: translateY(-6px); } }
+
+/* "You're caught up." at the end of the list */
+.caught-up {
+  padding: 28px 0 40px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Share dialog */
+.share-modal {
+  margin: auto;
+  width: min(680px, calc(100vw - 32px));
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+}
+.share-modal::backdrop { background: rgba(0, 0, 0, 0.6); }
+.share-modal h2 { font-size: 16px; margin-bottom: 4px; }
+.share-modal p { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+.share-modal img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.share-modal .share-note { min-height: 20px; margin: 10px 0 4px; font-size: 13px; color: #3fb950; }
+.share-modal .share-note.error { color: #f85149; }
+.share-modal .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+  .scrape-anim { max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scrape-anim { animation: none; transition: none; }
+}
+
+/* While a scrape runs, the page is just the top bar and the animation */
+body.scraping .statusbar,
+body.scraping .stats,
+body.scraping .topic-list { display: none !important; }
+body.scraping .scrape-anim { margin: 8vh auto 0; max-width: 760px; }
+body.scraping .scrape-anim canvas { height: 260px; }
+body.scraping .scrape-anim .sa-text { justify-content: center; padding: 14px 16px 16px; }
+body.scraping .scrape-anim .sa-phase { font-size: 17px; }

@@ -184,7 +184,7 @@ function topicEl(t) {
   chevron.className = "chevron";
   const name = document.createElement("span");
   name.className = "topic-name";
-  name.textContent = t.topic;
+  name.textContent = topicLabel(t.topic);
   const count = document.createElement("span");
   count.className = "topic-count";
   count.textContent = `${t.count} tweets`;
@@ -242,6 +242,7 @@ async function render() {
   const { stats, rows } = snap;
   state.currentBatch = snap.currentBatch;
   renderBatchSelect(snap);
+  Digest.setData(rows, stats, { likedOnly: state.likedOnly });
 
   $("#stats").innerHTML = "";
   const stat = (label, val) => {
@@ -281,6 +282,8 @@ async function render() {
     return;
   }
   for (const t of rows) $("#topicList").appendChild(topicEl(t));
+  // The list ends here, and says so (zen.js).
+  $("#topicList").appendChild(Digest.endCard());
 }
 
 function renderStatusBar(bar, active, cls) {
@@ -349,6 +352,8 @@ async function refreshStatus() {
     state._lastActive = null;
     renderStatusIdle(bar, st);
     if (hadActive) {
+      const ended = (st.history ?? []).find((j) => j.id === hadActive.id);
+      ScrapeAnim.finish(ended?.status !== "error", ended?.message);
       console.log(`[app:status] job ${hadActive.id} (${hadActive.kind}) finished — refreshing`);
       render().catch((err) => toast(err.message, "error"));
     }
@@ -356,6 +361,7 @@ async function refreshStatus() {
   }
   state._lastActive = { id: active.id, kind: active.kind, source: active.source };
   renderStatusBar(bar, active, st.classify);
+  ScrapeAnim.update(active, st.classify);
 }
 
 async function pollJob(jobId) {
@@ -371,6 +377,7 @@ async function pollJob(jobId) {
       return;
     }
     if (!st.active || st.active.id !== jobId) break;
+    ScrapeAnim.update(st.active, st.classify);
   }
   let job;
   try {
@@ -742,6 +749,9 @@ async function setLab(lab, box) {
 }
 
 buildLabs();
+Digest.wire();
+// ?preview=scrape plays the scrape animation with made-up progress (no scrape, no LLM calls).
+if (new URLSearchParams(location.search).get("preview") === "scrape") ScrapeAnim.preview();
 document.addEventListener("click", (e) => {
   if (!$("#labs").contains(e.target)) $("#labs").open = false;
 });
