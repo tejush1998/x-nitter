@@ -5,18 +5,13 @@
 **Your X feed as a short list of topics. Then it ends.**
 
 One scrape. One list. And you've caught up. No infinite scroll, no replies, no posting.
-Self-hosted, free and open source (this repo is `x-nitter`, built on Nitter).
+Self-hosted, free and open source.
 
 <p align="center">
-  <img src="screenshots/x-zen.gif" alt="A doomscroll gets pulled into X Zen's list of topics, and the list ends" width="100%">
+  <img src="screenshots/x-zen.gif" alt="A doomscroll gets pulled into X Zen's list of topics, the list ends, and a tweet opens in Nitter with its replies and the author's profile" width="100%">
 </p>
 
 The best way to keep up with your feed is as a list of topics. It saves you from excessive context switching and keeps doomscrolling from taking over. It's about taking in information with a level head, and taking back your time without the fear of missing out.
-
-<p align="center">
-  <img src="screenshots/1.png" alt="Screenshot 1" width="49%">
-  <img src="screenshots/2.png" alt="Screenshot 2" width="49%">
-</p>
 
 ## What can I do and not do?
 
@@ -26,7 +21,7 @@ post, no replies to check, nothing pulling you back in every five minutes.
 
 You can still like a tweet or follow someone. Those are one-sided: you act on
 what you read, and nothing comes back to pull you in.
-## What else can I do?
+## What does it do differently?
 
 - **Tweet recommendations** — switch it on
   from the dashboard's **Settings** menu. While it is on, every tweet page gets a **Recommended** button
