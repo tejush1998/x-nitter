@@ -5,7 +5,7 @@
 //  - Digest: the "You're caught up" card at the end of the list, and a shareable image of
 //    today's topics.
 
-const REPO_URL = "github.com/tejush1998/x-nitter";
+const REPO_URL = "github.com/tejush1998/x-zen";
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 // Topic names as shown: first letter lowercase ("Crypto" → "crypto"), but names that

@@ -19,10 +19,24 @@ proc getPair(): Future[TidPair] {.async.} =
     let client = newAsyncHttpClient()
     defer: client.close()
 
-    let resp = await client.get(pairsUrl)
-    if resp.status == $Http200:
-      cachedPairs = parseTidPairs(await resp.body)
-      lastCached = int(epochTime())
+    # Bounded, so a slow GitHub can't stall the page that triggers the hourly
+    # refresh; on failure the previous pairs stay in use until the next try.
+    let started = epochTime()
+    try:
+      let respFut = client.get(pairsUrl)
+      if await withTimeout(respFut, 5000):
+        let resp = respFut.read()
+        let bodyFut = resp.body
+        if resp.status == $Http200 and await withTimeout(bodyFut, 5000):
+          cachedPairs = parseTidPairs(bodyFut.read())
+          lastCached = int(epochTime())
+      if lastCached < int(started):
+        echo "[tid] couldn't refresh transaction-id pairs from GitHub within 5s",
+          (if cachedPairs.len > 0: "; keeping the old ones" else: "")
+        if cachedPairs.len > 0: lastCached = int(epochTime()) - ttlSec + 300  # retry in 5 min
+    except CatchableError as e:
+      echo "[tid] pair refresh failed: ", e.msg
+      if cachedPairs.len > 0: lastCached = int(epochTime()) - ttlSec + 300
 
   if cachedPairs.len == 0:
     raise newException(ValueError, "Failed to fetch x-client-transaction-id pairs")
