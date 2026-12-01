@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-import asyncdispatch, httpclient, strutils, sequtils, sugar
+import asyncdispatch, httpclient, strutils, sequtils, sugar, times
 import packedjson
 import types, query, formatters, consts, apiutils, parser, utils
 import experimental/parser
@@ -270,6 +270,14 @@ proc getGraphEditHistory*(id: string): Future[EditHistory] {.async.} =
     js = await fetch(url)
   result = parseGraphEditHistory(js, id)
 
+proc logSearch(product, q: string; results: int; startedAt: float) =
+  ## One line per X search, so an empty answer (X can quietly restrict search for
+  ## an account) shows up in the log instead of looking like "no results".
+  let shown = if q.len > 80: q[0 ..< 80] & "…" else: q
+  echo "[search] ", product, " \"", shown, "\" -> ", results, " result",
+    (if results == 1: "" else: "s"), " in ", formatFloat(epochTime() - startedAt, ffDecimal, 1), "s",
+    (if results == 0: "  (EMPTY)" else: "")
+
 proc getGraphTweetSearch*(query: Query; after=""): Future[Timeline] {.async.} =
   # workaround for #1372
   let maxId =
@@ -299,11 +307,15 @@ proc getGraphTweetSearch*(query: Query; after=""): Future[Timeline] {.async.} =
 
   if after.len > 0 and maxId.len == 0:
     variables["cursor"] = % after
+  let startedAt = epochTime()
   let
     url = apiReq(graphSearchTimeline, $variables)
     js = await fetch(url)
   result = parseGraphSearch[Tweets](js, after)
   result.query = query
+  var found = 0
+  for t in result.content: found += t.len
+  logSearch(product, q, found, startedAt)
 
   # when no more items are available the API just returns the last page in
   # full. this detects that and clears the page instead.
@@ -329,11 +341,13 @@ proc getGraphProductSearch[T](query: Query; product: string;
   if after.len > 0:
     variables["cursor"] = % after
 
+  let startedAt = epochTime()
   let
     url = apiReq(graphSearchTimeline, $variables)
     js = await fetch(url)
   result = parseGraphSearch[T](js, after)
   result.query = query
+  logSearch(product, query.text, result.content.len, startedAt)
 
 proc getGraphUserSearch*(query: Query; after=""): Future[Result[User]] =
   getGraphProductSearch[User](query, "People", after)

@@ -1,11 +1,7 @@
 nitter
 *.html
 *.db
-/tests/__pycache__
 __pycache__/
-/tests/geckodriver.log
-/tests/downloaded_files
-/tests/latest_logs
 /tools/gencss
 /tools/rendermd
 /public/css/style.css
@@ -39,3 +35,7 @@ xtime.config.json
 
 # launch video and go-to-market material (brag skill)
 /gtm/
+
+# xclient build output
+/xclient/bin/
+/xnitter.log

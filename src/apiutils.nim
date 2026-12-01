@@ -10,6 +10,8 @@ const
   rlLimit = "x-rate-limit-limit"
   npCache = "x-np-cache"
   errorsToSkip = {null, doesntExist, tweetNotFound, timeout, unauthorized, badRequest}
+  requestTimeoutMs = 6_000    # per attempt; pool.use retries once on a fresh connection
+  slowRequestSec = 3.0        # requests slower than this are logged
 
 proc isCloudflareHtml*(body: string): bool =
   ## Detect Cloudflare HTML error pages returned instead of JSON
@@ -137,11 +139,24 @@ template fetchImpl(result, fetchBody) {.dirty.} =
     pool.use(headers):
       template getContent =
         # TODO: this is a temporary simple implementation
-        if apiProxy.len > 0 and "/1.1/" notin url.path:
-          resp = await c.get(($url).replace("https://", apiProxy))
-        else:
-          resp = await c.get($url)
-        result = await resp.body
+        # Nim's client has no timeout of its own: a connection that died while the
+        # laptop slept or changed networks would hang the page for minutes.
+        # Failing with HttpRequestError makes pool.use drop it and retry once.
+        let target = if apiProxy.len > 0 and "/1.1/" notin url.path:
+                       ($url).replace("https://", apiProxy)
+                     else: $url
+        let respFut = c.get(target)
+        if not await withTimeout(respFut, requestTimeoutMs):
+          c.close()
+          raise newException(HttpRequestError,
+            "no response from X after " & $(requestTimeoutMs div 1000) & "s")
+        resp = respFut.read()
+        let bodyFut = resp.body
+        if not await withTimeout(bodyFut, requestTimeoutMs):
+          c.close()
+          raise newException(HttpRequestError,
+            "X stopped sending the response after " & $(requestTimeoutMs div 1000) & "s")
+        result = bodyFut.read()
 
       getContent()
 
@@ -203,7 +218,16 @@ template fetchImpl(result, fetchBody) {.dirty.} =
 template retry(bod) {.dirty.} =
   var session: Session
   var retrySuccess = false
+  let startedAt = epochTime()
+  var attempts = 0
+  defer:
+    let took = epochTime() - startedAt
+    if took > slowRequestSec:
+      echo "[nitter] slow: ", req.cookie.endpoint.split('/')[^1], " took ",
+        formatFloat(took, ffDecimal, 1), "s (", attempts, " attempt",
+        (if attempts == 1: "" else: "s"), (if retrySuccess: "" else: ", failed"), ")"
   for i in 0 ..< maxRetries:
+    inc attempts
     try:
       session = nil
       bod

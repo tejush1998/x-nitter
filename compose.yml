@@ -1,7 +1,7 @@
 services:
 
   x-nitter:
-    image: ghcr.io/tejush1998/x-nitter:latest
+    image: ghcr.io/tejush1998/x-zen:latest
     build: .
     container_name: x-nitter
     ports:

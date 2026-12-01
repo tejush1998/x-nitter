@@ -50,11 +50,11 @@ API (the default config uses [OpenRouter](https://openrouter.ai/keys)).
    DevTools → Application (Firefox: Storage) → Cookies → `https://x.com`, and
    copy the values of `auth_token` and `ct0`. They last for months and give
    full access to your account, so keep `.env` private.
-2. **Download x-nitter and fill in `.env`:**
+2. **Download X Zen and fill in `.env`:**
 
    ```bash
-   git clone https://github.com/tejush1998/x-nitter.git
-   cd x-nitter
+   git clone https://github.com/tejush1998/x-zen.git
+   cd x-zen
    cp .env.example .env   # AUTH_TOKEN, CT0 and LLM_API_KEY
    ```
 
@@ -107,19 +107,20 @@ politics to AI to crypto, and stops when you've seen it all.
 
 ## Without Docker
 
-For working on the code, or to run x-nitter as a single native binary. You
-need [Nim](https://nim-lang.org/install.html) 2.2, Python 3.10+, Node.js
-20.6+ (only for `make_sessions.mjs`) and libsass; on Debian/Ubuntu also
-`libpcre3` and `libsqlite3-0`. With `.env` filled in as above, from the repo
-root:
+For working on the code, or to run X Zen as a single native binary. You
+need [Nim](https://nim-lang.org/install.html) 2.2, libsass and
+[libcurl-impersonate](https://github.com/lexiforest/curl-impersonate) (on a Mac,
+`brew install curl-impersonate`; on Linux, a release build in `/usr/local/lib`);
+on Debian/Ubuntu also `libpcre3` and `libsqlite3-0`. With `.env` filled in as
+above, from the repo root:
 
 ```bash
 nimble install -y --depsOnly
 nimble scss && nimble md      # the CSS and the About page
 cp nitter.example.conf nitter.conf
 cp xtime.config.example.jsonc xtime.config.jsonc
-python3 -m venv .venv && .venv/bin/pip install twifork curl_cffi
-node --env-file=.env make_sessions.mjs   # again whenever the cookies change
+nim c -d:release -o:xclient/bin/xclient xclient/src/xclient.nim
+set -a; . ./.env; set +a; xclient/bin/xclient sessions   # again whenever the cookies change
 nim c -d:release -o:./xnitter src/nitter.nim && ./xnitter
 ```
 

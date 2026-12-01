@@ -15,19 +15,32 @@ RUN nimble build -d:release -d:strip \
     && nimble md
 
 # Same Debian release as the build stage, so the binary finds the glibc it was linked against
-FROM python:3.13-slim-bookworm
-LABEL org.opencontainers.image.source="https://github.com/tejush1998/x-nitter"
+FROM debian:bookworm-slim
+LABEL org.opencontainers.image.source="https://github.com/tejush1998/x-zen"
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpcre3 \
+    && apt-get install -y --no-install-recommends libpcre3 libsqlite3-0 ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
-# scraper.py's X client; curl_cffi gives it a browser TLS fingerprint
-RUN pip install --no-cache-dir twifork==2.3.5 curl_cffi==0.7.4
+
+# libcurl-impersonate: the X client (xclient) sends requests through it so X sees a
+# real browser's TLS fingerprint. Loaded at runtime from /usr/local/lib.
+ARG TARGETARCH
+ARG CURL_IMPERSONATE_VERSION=2.3.3
+RUN set -e; \
+    case "$TARGETARCH" in \
+      amd64) arch=x86_64; sum=5148bed592cd55ac6850634054d3a13233d4697cd36bb3147d026885fbfa4552 ;; \
+      arm64) arch=aarch64; sum=c6b7a6c81f2c9968a84fff28bd8856d630a12b278884748d914627f03b78c8ef ;; \
+      *) echo "no libcurl-impersonate build for $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/ci.tgz "https://github.com/lexiforest/curl-impersonate/releases/download/v${CURL_IMPERSONATE_VERSION}/libcurl-impersonate-v${CURL_IMPERSONATE_VERSION}.${arch}-linux-gnu.tar.gz"; \
+    echo "$sum  /tmp/ci.tgz" | sha256sum -c -; \
+    tar -xzf /tmp/ci.tgz -C /usr/local/lib --wildcards 'libcurl-impersonate.so*'; \
+    rm /tmp/ci.tgz; ldconfig
 
 WORKDIR /app
 COPY --from=nim /src/nitter/nitter ./xnitter
 COPY --from=nim /src/nitter/public ./public
-COPY scraper.py nitter.example.conf xtime.config.example.jsonc docker-entrypoint.sh ./
+COPY nitter.example.conf xtime.config.example.jsonc docker-entrypoint.sh ./
 
 # Everything that changes at runtime lives in /data
 ENV NITTER_CONF_FILE=/data/nitter.conf \
@@ -37,5 +50,5 @@ ENV NITTER_CONF_FILE=/data/nitter.conf \
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=2 \
-    CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/xtime/')"
+    CMD curl -fsS -o /dev/null http://127.0.0.1:8080/xtime/
 ENTRYPOINT ["./docker-entrypoint.sh"]

@@ -1,11 +1,13 @@
-# x-time X API layer: subprocess calls into scraper.py (twifork/twikit).
+# x-time X API layer. The timeline, likes and follows go through xclient
+# (Nim over libcurl-impersonate, in-process, with a browser TLS fingerprint).
 # Native Nim HTTPS only for the auth check (settings.json) — x.com
 # soft-blocks Nim's TLS fingerprint on graphql endpoints.
-import std/[json, asyncfutures, asyncdispatch, httpclient, strutils, os, uri, osproc]
+import std/[json, asyncfutures, asyncdispatch, httpclient, strutils, os, uri]
 import zippy
 import ../consts
 import ../tid
 import ./xstore
+import ../../xclient/src/xclient
 
 type
   XCredentials* = object
@@ -151,70 +153,44 @@ proc verifyCredentials*(cred: XCredentials) {.async.} =
     raise newException(XActionError,
       "Auth check failed (" & $status & ": " & clip(text, 200) & ")")
 
-# ---------------------------------------------------------------- python subprocess
+# ---------------------------------------------------------------- xclient
 
-var pyCounter = 0
+var
+  nativeClient: XClient
+  nativeCred: XCredentials
+  nativeChecked: bool
 
-proc pythonBin(): string =
-  if fileExists(".venv/bin/python"): ".venv/bin/python" else: "python3"
-
-proc runPython*(args: seq[string]): Future[JsonNode] {.async.} =
-  ## Run scraper.py with the given flags; result JSON via --out file,
-  ## stderr captured to XN_ERRFILE for error messages.
-  pyCounter.inc
-  let base = getTempDir() & "xn_" & $epochMs() & "_" & $pyCounter
-  let outPath = base & ".json"
-  let errPath = base & ".err"
-  putEnv("XN_ERRFILE", errPath)
-  let p = startProcess(pythonBin(),
-    args = @["scraper.py"] & args & @["--out", outPath],
-    options = {poStdErrToStdOut, poUsePath})
-  var code = -1
-  while true:
-    code = p.peekExitCode()
-    if code != -1: break
-    await sleepAsync(60)
-  var text = ""
-  if fileExists(outPath):
-    try: text = readFile(outPath)
-    except: discard
-  var errMsg = ""
-  if fileExists(errPath):
-    try: errMsg = readFile(errPath).strip()
-    except: discard
-  try: removeFile(outPath)
-  except: discard
-  try: removeFile(errPath)
-  except: discard
-  try: p.close()
-  except: discard
-
-  if code == 2:
-    raise newException(XAuthError, if errMsg.len > 0: errMsg else:
-      "X cookies are missing or invalid (set AUTH_TOKEN + CT0 or cookies.json)")
-  if code != 0:
-    var msg = if errMsg.len > 0: errMsg else:
-      "scraper.py failed with exit code " & $code
-    if msg.contains("not found on X"):
-      raise newException(XNotFoundError, msg)
-    raise newException(XActionError, msg)
-  if text.len == 0:
+proc native(cred: XCredentials): XClient =
+  ## One long-lived client, so cookies and transaction keys survive between calls.
+  if not nativeChecked:
+    nativeChecked = true
+    if nativeAvailable():
+      echo "[xtime] X client: xclient (libcurl-impersonate)"
+    else:
+      echo "[xtime] libcurl-impersonate not found: scrapes, likes and follows will fail"
+  if not nativeAvailable():
     raise newException(XActionError,
-      if errMsg.len > 0: errMsg else: "scraper.py produced no output")
-  return parseJson(text)
+      "libcurl-impersonate isn't installed (macOS: brew install curl-impersonate; " &
+      "Linux: a release from github.com/lexiforest/curl-impersonate, or set " &
+      "CURL_IMPERSONATE_LIB to the library's path)")
+  if nativeClient.isNil or cred != nativeCred:
+    nativeClient = newXClient(cred.authToken, cred.ct0)
+    nativeCred = cred
+  nativeClient
 
-# ---------------------------------------------------------------- public API (subprocess)
+template mapNativeErrors(what: string, body: untyped) =
+  try:
+    body
+  except XClientAuthError as e: raise newException(XAuthError, e.msg)
+  except XClientNotFound as e: raise newException(XNotFoundError, e.msg)
+  except XClientError as e: raise newException(XActionError, what & ": " & e.msg)
+  except CurlError as e: raise newException(XActionError, what & ": " & e.msg)
 
-proc fetchHomeTimeline*(cred: XCredentials, count: int, pages: int,
-    seen: seq[string]): Future[seq[Tweet]] {.async.} =
-  ## Home timeline via scraper.py (twifork impersonated client).
-  var args = @["--cookies", "cookies.json", "--count", $count,
-               "--pages", $max(1, pages)]
-  if seen.len > 0:
-    args.add @["--seen", seen.join(",")]
-  let j = await runPython(args)
+# ---------------------------------------------------------------- public API
+
+proc toTweets(j: JsonNode): seq[Tweet] =
   if j.kind != JArray:
-    raise newException(XActionError, "scraper.py: unexpected output shape")
+    raise newException(XActionError, "xclient: unexpected timeline shape")
   for item in j:
     var links: seq[string] = @[]
     case jget(item, "links").kind
@@ -259,29 +235,28 @@ proc fetchHomeTimeline*(cred: XCredentials, count: int, pages: int,
       raw: jget(item, "raw").jstr()
     )
 
+proc fetchHomeTimeline*(cred: XCredentials, count: int, pages: int,
+    seen: seq[string]): Future[seq[Tweet]] {.async.} =
+  var items: seq[JsonNode]
+  mapNativeErrors "Timeline fetch failed":
+    items = await native(cred).homeTimeline(count, max(1, pages), seen)
+  return toTweets(%items)
+
 proc favoriteTweet*(cred: XCredentials, tweetId: string, unlike: bool) {.async.} =
-  var args = @["--like", tweetId]
-  if unlike: args.add "--unlike"
-  discard await runPython(args)
+  mapNativeErrors "Like request failed":
+    await native(cred).setLiked(tweetId, not unlike)
 
 proc userByScreenName*(cred: XCredentials, username: string): Future[UserInfo] {.async.} =
-  ## Following-check via scraper.py (--following).
-  let j = await runPython(@["--following", username])
-  if jget(j, "ok").jbool(false):
-    return UserInfo(
-      userId: jget(j, "user_id").jstr(),
-      username: jget(j, "username").jstr(username),
-      following: jget(j, "following").jbool(false))
-  raise newException(XActionError, "User lookup failed for @" & username)
+  ## Following-check.
+  var s: UserState
+  mapNativeErrors "User lookup failed for @" & username:
+    s = await native(cred).userState(username)
+  return UserInfo(userId: s.userId, username: s.username, following: s.following)
 
 proc followUser*(cred: XCredentials, username: string,
     unfollow: bool): Future[UserInfo] {.async.} =
-  ## Follow/unfollow via scraper.py; returns resulting following state.
-  let j = await runPython(@[(if unfollow: "--unfollow" else: "--follow"), username])
-  if jget(j, "ok").jbool(false):
-    return UserInfo(
-      userId: jget(j, "user_id").jstr(),
-      username: jget(j, "username").jstr(username),
-      following: (if unfollow: false else: true))
-  raise newException(XActionError,
-    (if unfollow: "Unfollow failed for @" else: "Follow failed for @") & username)
+  ## Follow/unfollow; returns resulting following state.
+  var s: UserState
+  mapNativeErrors (if unfollow: "Unfollow failed for @" else: "Follow failed for @") & username:
+    s = await native(cred).setFollowing(username, not unfollow)
+  return UserInfo(userId: s.userId, username: s.username, following: s.following)

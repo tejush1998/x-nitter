@@ -1,6 +1,6 @@
 #!/bin/sh
 # Container start: drop to PUID:PGID, put default configs in /data on the first run,
-# write the X session from AUTH_TOKEN/CT0 (what make_sessions.mjs does outside Docker), then start.
+# write the X session from AUTH_TOKEN/CT0 (what `xclient sessions` does outside Docker), then start.
 set -e
 
 if [ "$(id -u)" = 0 ]; then
@@ -9,7 +9,7 @@ if [ "$(id -u)" = 0 ]; then
 fi
 
 if [ ! -f "$NITTER_CONF_FILE" ]; then
-  key=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
+  key=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')
   # 0.0.0.0 inside the container; compose.yml publishes it on 127.0.0.1 only
   sed -e 's|^address = .*|address = "0.0.0.0"|' \
       -e 's|^hostname = "[^"]*"|hostname = "localhost:8080"|' \
@@ -28,8 +28,9 @@ fi
 
 # Rewritten on every start, so new cookies in .env only need a container restart
 if [ -n "$AUTH_TOKEN" ] && [ -n "$CT0" ]; then
-  python3 -c 'import json, os; print(json.dumps({"kind": "cookie", "auth_token": os.environ["AUTH_TOKEN"], "ct0": os.environ["CT0"], "username": "local", "id": "1"}))' \
-    > "$NITTER_SESSIONS_FILE"
+  # cookie values are hex/alphanumeric, so they need no JSON escaping
+  printf '{"kind":"cookie","auth_token":"%s","ct0":"%s","username":"local","id":"1"}\n' \
+    "$AUTH_TOKEN" "$CT0" > "$NITTER_SESSIONS_FILE"
 elif [ ! -f "$NITTER_SESSIONS_FILE" ]; then
   echo "Set AUTH_TOKEN and CT0 in .env (see .env.example), then recreate the container" >&2
   exit 1
