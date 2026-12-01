@@ -9,6 +9,6 @@ bin           = @["xclient"]
 
 # Dependencies
 
-requires "nim >= 2.0.0"
+requires "nim >= 2.2.0"
 requires "nimcrypto >= 0.6.0"
 # Runtime: libcurl-impersonate (brew install curl-impersonate, or a release build on Linux)

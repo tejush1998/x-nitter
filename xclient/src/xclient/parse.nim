@@ -32,7 +32,7 @@ proc obj(n: JsonNode, key: string): JsonNode =
   let v = n.getOrDefault(key)
   if v.isNil or v.kind != JObject: nil else: v
 
-proc str(n: JsonNode, key: string): string =
+proc strAt(n: JsonNode, key: string): string =
   if n.isNil or n.kind != JObject: return ""
   let v = n.getOrDefault(key)
   if v.isNil or v.kind != JString: "" else: v.getStr
@@ -46,7 +46,7 @@ type ParsedTweet = object
 proc tweetFromData(data: JsonNode): (bool, ParsedTweet) =
   var t = findFirst(data, "result")
   if t.isNil or t.kind != JObject: return
-  if t.str("__typename") == "TweetTombstone": return
+  if t.strAt("__typename") == "TweetTombstone": return
   if t.hasKey("tweet"):
     t = t["tweet"]
     if t.kind != JObject: return
@@ -58,12 +58,12 @@ proc tweetFromData(data: JsonNode): (bool, ParsedTweet) =
   (true, ParsedTweet(data: t, legacy: t.obj("legacy"), user: ur["result"]))
 
 proc screenName(user: JsonNode): string =
-  result = user.obj("core").str("screen_name")
-  if result.len == 0: result = user.obj("legacy").str("screen_name")
+  result = user.obj("core").strAt("screen_name")
+  if result.len == 0: result = user.obj("legacy").strAt("screen_name")
 
 proc displayName(user: JsonNode): string =
-  result = user.obj("core").str("name")
-  if result.len == 0: result = user.obj("legacy").str("name")
+  result = user.obj("core").strAt("name")
+  if result.len == 0: result = user.obj("legacy").strAt("name")
 
 proc retweeted(t: ParsedTweet): (bool, ParsedTweet) =
   let rs = t.legacy.obj("retweeted_status_result")
@@ -78,7 +78,7 @@ proc fullText(t: ParsedTweet): string =
       return r["text"].getStr
   let (isRt, rt) = retweeted(t)
   if isRt: return fullText(rt)
-  t.legacy.str("full_text")
+  t.legacy.strAt("full_text")
 
 proc isoDate(s: string): JsonNode =
   ## "Sat Nov 30 09:11:13 +0000 2026" -> "2026-11-30T09:11:13+00:00"
@@ -94,11 +94,11 @@ proc isoDate(s: string): JsonNode =
 
 proc extract(t: ParsedTweet): JsonNode =
   var text = fullText(t)
-  if text.len == 0: text = t.legacy.str("full_text")
+  if text.len == 0: text = t.legacy.strAt("full_text")
   let (isRt, rt) = retweeted(t)
   if isRt:
     var rtText = fullText(rt)
-    if rtText.len == 0: rtText = rt.legacy.str("full_text")
+    if rtText.len == 0: rtText = rt.legacy.strAt("full_text")
     let rtUser = screenName(rt.user)
     text = if rtUser.len > 0: "RT @" & rtUser & ": " & rtText else: rtText
 
@@ -108,14 +108,14 @@ proc extract(t: ParsedTweet): JsonNode =
     entries = t.legacy.obj("entities").getOrDefault("media")
   if not entries.isNil and entries.kind == JArray:
     for m in entries:
-      if m.str("type") in ["photo", "video", "animated_gif"] and m.str("url").len > 0:
-        media.add %m.str("url")
+      if m.strAt("type") in ["photo", "video", "animated_gif"] and m.strAt("url").len > 0:
+        media.add %m.strAt("url")
   if media.len == 0:
     let ext = t.legacy.obj("extended_entities").getOrDefault("media")
     if not ext.isNil and ext.kind == JArray:
       for m in ext:
-        var u = m.str("media_url_https")
-        if u.len == 0: u = m.str("media_url")
+        var u = m.strAt("media_url_https")
+        if u.len == 0: u = m.strAt("media_url")
         if u.len > 0: media.add %u
 
   %*{
@@ -124,7 +124,7 @@ proc extract(t: ParsedTweet): JsonNode =
     "author_id": t.user.getOrDefault("rest_id").orNull,
     "author_name": displayName(t.user),
     "author_username": screenName(t.user),
-    "created_at": isoDate(t.legacy.str("created_at")),
+    "created_at": isoDate(t.legacy.strAt("created_at")),
     "like_count": t.legacy.getOrDefault("favorite_count").orNull,
     "retweet_count": t.legacy.getOrDefault("retweet_count").orNull,
     "reply_count": t.legacy.getOrDefault("reply_count").orNull,
@@ -145,12 +145,12 @@ proc timelinePage*(response: JsonNode): tuple[tweets: seq[JsonNode], cursor: str
     let (ok, t) = tweetFromData(item)
     if ok: result.tweets.add extract(t)
   if items.len > 0:
-    result.cursor = items[^1].obj("content").str("value")
+    result.cursor = items[^1].obj("content").strAt("value")
 
 proc userFromResponse*(response: JsonNode): JsonNode =
   ## data.user.result of a UserByScreenName response, or nil when the user doesn't exist.
   let r = response.obj("data").obj("user").obj("result")
-  if r.isNil or r.len == 0 or r.str("__typename") == "UserUnavailable": nil else: r
+  if r.isNil or r.len == 0 or r.strAt("__typename") == "UserUnavailable": nil else: r
 
 proc isFollowing*(user: JsonNode): bool =
   for path in ["relationship_perspectives", "legacy"]:
