@@ -38,33 +38,39 @@ what you read, and nothing comes back to pull you in.
   stance on it. 
 - **Live translation**: on profiles, tweet pages and search, non-English
   tweets, quoted tweets and the bio are translated to English in place, with
-  a "Translated from Japanese · Show original" toggle under each.
+  a "Show original" toggle under each.
 
 
 ## Setup
 
-You need Docker, an X account, and an API key for an OpenAI-compatible LLM
-API (the default config uses [OpenRouter](https://openrouter.ai/keys)).
+You need Docker, an X account and an LLM API key.
 
 1. **Copy two cookies from X.** Log in to x.com in your browser, open
    DevTools → Application (Firefox: Storage) → Cookies → `https://x.com`, and
    copy the values of `auth_token` and `ct0`. They last for months and give
    full access to your account, so keep `.env` private.
-2. **Download X Zen and fill in `.env`:**
+2. **Get an LLM API key.** The default config uses
+   [OpenRouter](https://openrouter.ai/keys): sign up, create a key and add a
+   few dollars of credit. To use another OpenAI-compatible provider or a local
+   model, see the FAQ.
+3. **Download X Zen and fill in `.env`:**
 
    ```bash
    git clone https://github.com/tejush1998/x-zen.git
    cd x-zen
-   cp .env.example .env   # AUTH_TOKEN, CT0 and LLM_API_KEY
+   cp .env.example .env
    ```
 
-3. **Start it:**
+   Paste the two cookies into `AUTH_TOKEN` and `CT0`, and the key into
+   `LLM_API_KEY`.
+
+4. **Start it:**
 
    ```bash
    docker compose up -d --build
    ```
 
-4. Open `http://localhost:8080` and click **Scrape**. Nitter's own
+5. Open `http://localhost:8080` and click **Scrape**. Nitter's own
    pages (profiles, tweets, search, RSS) are at `http://localhost:8080/`.
 
 Settings are in `data/xtime.config.jsonc`, each explained in a comment; run
@@ -79,8 +85,9 @@ machine and are only sent to x.com, the same way your browser sends them.
 The only other service X Zen talks to is the LLM you configure. It gets tweet
 text to sort and translate, never your cookies.
 
-**Can my X account get banned?** Possibly, as with any Nitter setup:
-automated use is against X's terms. I've been using this for months at this point. Yet to face any issue.
+**Can my X account get banned?** Unlikely with normal use, but automated
+access is against X's terms, so it's not risk-free. I've used it daily for
+months without a ban.
 
 **What does it cost?** X Zen is free. The LLM calls are on your key: a
 scrape sends the new tweets (about 60) to the LLM to name the topics and sort
